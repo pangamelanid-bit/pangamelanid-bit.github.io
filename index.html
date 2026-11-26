@@ -3,8 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="PAN Gamelan: Digital Gamelan Creative Platform. Rooted in Tradition, Powered by Tech.">
-  <meta name="keywords" content="PAN Gamelan, Digital Gamelan, Audio Sample Gamelan, MIDIPACK Gamelan, Music Production, Gamelan Jawa, Sample Pack">
+  <meta name="description" content="PAN Gamelan: Studio kreatif gamelan Jawa untuk jasa produksi musik kustom instrumental (iringan tari, scoring film/game, profil instansi) serta katalog sampel WAV &amp; MIDI siap pakai di DAW.">
+  <meta name="keywords" content="PAN Gamelan, Jasa Musik Gamelan, Iringan Tari Gamelan, Scoring Film Gamelan, Audio Sample Gamelan, MIDIPACK Gamelan, Gamelan Jawa, Sample Pack">
+  <meta name="theme-color" content="#000529">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://pangamelanid-bit.github.io/">
+  <meta property="og:title" content="PAN Gamelan — Jasa Produksi Musik Kustom Gamelan &amp; Katalog WAV/MIDI">
+  <meta property="og:description" content="Jasa pembuatan musik kustom gamelan instrumental (iringan tari Cut-to-Cue, scoring film/game, profil instansi) serta paket sampel WAV &amp; MIDI siap DAW.">
+  <meta property="og:image" content="https://pangamelanid-bit.github.io/images/optimized/studio-gamelan-daw.webp">
   <title>PAN Gamelan: Rooted in Tradition, Powered by Tech.</title>
   <link rel="icon" type="image/png" href="images/optimized/favicon-64.png">
 
@@ -409,8 +416,8 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 16px;
-      flex: 0 1 auto;
+      gap: 14px;
+      flex: 0 0 auto;
       min-width: 0;
       min-height: 44px;
     }
@@ -462,7 +469,7 @@
     }
     .nav-brand-sub {
       font-family: var(--font-body);
-      font-size: 0.75rem;
+      font-size: 0.71rem;
       color: var(--white-soft);
       font-weight: 500;
       margin-top: 4px;
@@ -471,13 +478,13 @@
 
     .nav-links {
       display: flex;
-      gap: 24px;
+      gap: clamp(14px, 1.4vw, 22px);
       align-items: center;
       white-space: nowrap;
     }
     .nav-links a {
       font-family: var(--font-body);
-      font-size: 0.94rem;
+      font-size: 0.9rem;
       font-weight: 500;
       letter-spacing: normal;
       color: var(--white-soft);
@@ -1997,11 +2004,18 @@
       padding: 16px;
     }
     .products-grid.filtered-mode .product-card .product-cover {
-      aspect-ratio: 1 / 1;
+      aspect-ratio: 16 / 10;
+      max-height: 230px;
       min-height: 0;
       border-right: none;
       border-bottom: 1px solid var(--line);
-      padding: 0;
+      padding: 12px;
+    }
+    .products-grid.filtered-mode .product-card.card-featured-wide .product-body {
+      padding: 20px;
+    }
+    .products-grid.filtered-mode .product-card.card-featured-wide h3 {
+      font-size: 1.16rem;
     }
     .product-card.card-featured-wide .product-cover img {
       object-fit: contain;
@@ -2927,7 +2941,7 @@
           <a href="#portfolio" data-i18n="nav_portfolio">Portfolio</a>
           <a href="studio.html" data-i18n="nav_studio">Studio Online</a>
           <a href="#kontak" data-i18n="nav_contact">Kontak</a>
-          <a href="https://pan-gamelan.myr.id/" target="_blank" rel="noopener" class="nav-mobile-store" data-i18n="nav_store">Toko Resmi</a>
+          <a href="#kalkulator" class="nav-mobile-store" data-i18n="nav_cta_service">Pesan Jasa Musik</a>
         </div>
 
         <div class="nav-actions">
@@ -2935,7 +2949,7 @@
             <button type="button" class="lang-btn active" data-lang="id" aria-pressed="true">ID</button>
             <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
           </div>
-          <a class="btn btn-gold btn-sm" href="https://pan-gamelan.myr.id/" target="_blank" rel="noopener" data-i18n="nav_store">Toko Resmi</a>
+          <a class="btn btn-gold btn-sm" href="#kalkulator" data-i18n="nav_cta_service">Pesan Jasa Musik</a>
           <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu Navigasi" aria-expanded="false">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
@@ -2957,15 +2971,15 @@
           </h1>
 
           <p class="hero-desc" data-i18n="hero_desc">
-            Studio kreatif gamelan Jawa untuk produksi musik digital, sampel WAV, dan MIDI.
+            Studio kreatif gamelan Jawa untuk jasa produksi musik kustom instrumental (iringan tari, scoring film/game, profil instansi) serta katalog sampel WAV &amp; MIDI siap pakai di DAW.
           </p>
 
           <div class="hero-cta">
-            <a class="btn btn-gold" href="#portfolio">
-              <span data-i18n="hero_cta_primary">Jelajahi Karya Kami</span>
+            <a class="btn btn-gold" href="#detail-layanan">
+              <span data-i18n="hero_cta_primary">Lihat Paket &amp; Hitung Biaya</span>
               <span class="btn-circle-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5L4 2.5z"/></svg></span>
             </a>
-            <a class="editorial-link" style="color: var(--gold);" href="#layanan" data-i18n="hero_cta_secondary">Layanan &amp; Jasa</a>
+            <a class="editorial-link" style="color: var(--gold);" href="#portfolio" data-i18n="hero_cta_secondary">Jelajahi Karya Kami</a>
             <a class="editorial-link" style="color: var(--gold-light);" href="studio.html" data-i18n="hero_cta_studio">Buka Studio Online</a>
           </div>
           <div class="buyer-trust-pill" style="margin-top: 24px;">
@@ -3070,7 +3084,7 @@
             </div>
 
             <div class="demo-tracks-grid">
-              <button type="button" class="demo-track" data-audio="audio/Talu Telu (Sudah Rilis di Platform Musik).mp3" data-title="Talu Telu" data-type="Karya Rilis, Gamelan Instrumental" data-type-en="Official Release, Gamelan Instrumental" data-link="https://open.spotify.com/intl-id/artist/4GkWJQMnpLZSQFNCbKp7wQ?si=X72WBPJQQvGR9sKT34uxLg">
+              <button type="button" class="demo-track" data-audio="audio/preview-talu-telu.mp3" data-title="Talu Telu" data-type="Karya Rilis, Gamelan Instrumental" data-type-en="Official Release, Gamelan Instrumental" data-link="https://open.spotify.com/intl-id/artist/4GkWJQMnpLZSQFNCbKp7wQ?si=X72WBPJQQvGR9sKT34uxLg">
                 <div class="demo-track-left">
                   <span class="demo-play-mini" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5L4 2.5z"/></svg></span>
                   <div class="demo-track-info">
@@ -3081,7 +3095,7 @@
                 <span class="demo-track-num">01</span>
               </button>
 
-              <button type="button" class="demo-track" data-audio="audio/Musik Tari Maresik.mp3" data-title="Musik Tari Maresik" data-type="Iringan Tari, Produksi Digital" data-type-en="Dance Accompaniment, Digital Production" data-link="https://www.instagram.com/pan_gamelan/">
+              <button type="button" class="demo-track" data-audio="audio/preview-musik-tari-maresik.mp3" data-title="Musik Tari Maresik" data-type="Iringan Tari, Produksi Digital" data-type-en="Dance Accompaniment, Digital Production" data-link="https://www.instagram.com/pan_gamelan/">
                 <div class="demo-track-left">
                   <span class="demo-play-mini" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5L4 2.5z"/></svg></span>
                   <div class="demo-track-info">
@@ -3092,7 +3106,7 @@
                 <span class="demo-track-num">02</span>
               </button>
 
-              <button type="button" class="demo-track" data-audio="audio/Ketawang Tawang Tangis.mp3" data-title="Ketawang Tawang Tangis" data-type="Gendhing Ketawang, PAN Gamelan" data-type-en="Ketawang Composition, PAN Gamelan" data-link="https://www.instagram.com/pan_gamelan/">
+              <button type="button" class="demo-track" data-audio="audio/preview-ketawang-tawang-tangis.mp3" data-title="Ketawang Tawang Tangis" data-type="Gendhing Ketawang, PAN Gamelan" data-type-en="Ketawang Composition, PAN Gamelan" data-link="https://www.instagram.com/pan_gamelan/">
                 <div class="demo-track-left">
                   <span class="demo-play-mini" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9.5-5.5L4 2.5z"/></svg></span>
                   <div class="demo-track-info">
@@ -3158,7 +3172,14 @@
                   <span data-i18n="about_std3_label">Lisensi</span>
                   <strong data-i18n="about_std3_val">Siap Produksi</strong>
                 </li>
+                <li class="about-std-row">
+                  <span data-i18n="about_std4_label">Penanggung Jawab</span>
+                  <strong data-i18n="about_std4_val">Prasetyo Adhi Nugroho, S.Sn.</strong>
+                </li>
               </ul>
+              <p class="service-turnaround-sub" style="margin-top: 10px;" data-i18n="about_cred_note">
+                Berangkat dari latar karawitan &amp; pedalangan (ISI Surakarta) serta pengalaman mengiringi pentas wayang dan tari, dipadukan dengan produksi musik digital modern.
+              </p>
               <div class="card-bottom-ornament" aria-hidden="true">
                 <svg viewBox="0 0 320 24"><use href="#pg-card-divider"/></svg>
               </div>
@@ -3273,7 +3294,7 @@
                   data-laras="Slendro Manyura"
                   data-product="MIDI Pack Cengkok Gender Laku 4"
                   data-product-en="Gender Cengkok Laku 4 MIDI Pack"
-                  data-audio="audio/gender-slendro-manyura.mp3"
+                  data-audio="audio/preview-gender-slendro-manyura.mp3"
                   data-link="https://pan-gamelan.myr.id/catalog/midi-pack-cengkok-gender-laku-4-slendro-manyura">
                   <img class="craft-mat-thumb" src="images/optimized/gender.webp" width="28" height="28" loading="lazy" alt="" aria-hidden="true">
                   <span class="craft-mat-label">Gender</span>
@@ -3397,9 +3418,9 @@
                 <div class="pricelist-price">Rp 2.490.000</div>
                 <ul class="pricelist-features">
                   <li data-i18n="pl_reg_f1">Gamelan instrumental penuh (produksi digital)</li>
-                  <li data-i18n="pl_reg_f2">Ketukan presisi mengikuti video koreografi (Cut-to-Cue)</li>
+                  <li data-i18n="pl_reg_f2">Ketukan presisi mengikuti video koreografi, adegan film, atau cue acara (Cut-to-Cue)</li>
                   <li data-i18n="pl_reg_f3">2× Sesi Revisi</li>
-                  <li data-i18n="pl_reg_f4">File Audio Akhir WAV &amp; MP3 Kualitas Panggung</li>
+                  <li data-i18n="pl_reg_f4">File Audio Akhir WAV &amp; MP3 Kualitas Panggung &amp; Broadcast</li>
                 </ul>
               </div>
               <a class="btn btn-gold btn-sm" style="width:100%;"
@@ -3418,7 +3439,7 @@
                 <div class="pricelist-price">Rp 3.690.000</div>
                 <ul class="pricelist-features">
                   <li data-i18n="pl_prem_f1">Gamelan penuh + orkestra / musik modern</li>
-                  <li data-i18n="pl_prem_f2">Ketukan presisi mengikuti video koreografi (Cut-to-Cue)</li>
+                  <li data-i18n="pl_prem_f2">Ketukan presisi mengikuti video koreografi, adegan film, atau cue acara (Cut-to-Cue)</li>
                   <li data-i18n="pl_prem_f3">3× Sesi Revisi</li>
                   <li data-i18n="pl_prem_f4">File Audio Akhir WAV, MP3 &amp; File Stems Terpisah</li>
                 </ul>
@@ -3436,6 +3457,8 @@
           <div class="pricelist-notes">
             <span data-i18n-html="pl_extra_dur"><strong>Ekstra Durasi (&gt; 7 Menit):</strong> +Rp 150.000 / menit tambahan</span>
             <span data-i18n-html="pl_dp"><strong>Ketentuan Jadwal:</strong> Pembayaran DP 50% untuk mulai produksi &amp; booking jadwal</span>
+            <span data-i18n-html="pl_rev_note"><strong>Cakupan Revisi:</strong> Penyesuaian tempo, dinamika, balans instrumen, &amp; titik cue sesuai brief awal yang disepakati</span>
+            <span data-i18n-html="pl_usage_note"><strong>Hak Penggunaan Karya:</strong> Hak penggunaan diberikan sesuai kesepakatan ruang lingkup proyek (pementasan, film/game, profil instansi, atau publikasi klien) dan tunduk pada ketentuan lisensi pustaka instrumen/materi pihak ketiga yang digunakan</span>
           </div>
 
           <!-- Kalkulator Estimasi Biaya Kustomer -->
@@ -3584,6 +3607,42 @@
 
         <div class="products-grid" id="productsGrid">
 
+          <!-- 0: COMPLETE PRODUCER BUNDLE (5-in-1 WAV & MIDI Slendro Showcase) -->
+          <article class="product-card card-featured-wide" data-category="sample midi">
+            <div class="product-cover">
+              <span class="badge" data-i18n="badge_bundle_5in1">Bundel Lengkap 5-in-1 • Hemat Rp 67.089</span>
+              <img src="images/optimized/complete-producer-bundle.jpg" width="900" height="900" loading="lazy" alt="PAN Gamelan Complete Producer Bundle (5 Paket WAV & MIDI)">
+              <button type="button" class="card-play-btn"
+                data-audio="audio/preview-complete-producer-bundle.mp3"
+                data-title="PAN Gamelan Complete Producer Bundle"
+                data-type="Medley 5 Produk (Berurutan, Bukan 1 Komposisi): Suling • Bonang WAV • Gambang • Bonang MIDI • Gender"
+                data-type-en="5-Product Sequential Medley (Not 1 Ensemble Track): Suling • Bonang WAV • Gambang • Bonang MIDI • Gender"
+                data-link="https://pan-gamelan.myr.id/bundling/pan-gamelan-complete-producer-bundle-5-paket-wav-midi"
+                aria-label="Putar Pratinjau PAN Gamelan Complete Producer Bundle"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5L4 2.5z"/></svg></button>
+            </div>
+            <div class="product-body">
+              <div>
+                <h3 data-i18n="p_bundle_title">PAN Gamelan Complete Producer Bundle (5 Paket WAV &amp; MIDI)</h3>
+                <p data-i18n="p_bundle_desc">
+                  Paket hemat berisi seluruh 5 produk WAV &amp; MIDI karawitan Jawa Laras Slendro (Suling WAV, Bonang Slendro WAV, Gambang MIDI, Bonang MIDI, &amp; Gender Laku 4 MIDI) beserta PDF notasi &amp; panduan peta nada DAW.
+                </p>
+                <div class="specs-list">
+                  <span class="spec-pill" data-i18n="pill_bundle_wav">2 Sample Pack WAV 24-bit</span>
+                  <span class="spec-pill" data-i18n="pill_bundle_midi">3 MIDI Pack (115 File MIDI)</span>
+                  <span class="spec-pill" data-i18n="pill_bundle_laras">Laras Slendro (Manyura &amp; Sanga)</span>
+                  <span class="spec-pill" data-i18n="pill_bundle_pdf">PDF Notasi &amp; Key Mapping</span>
+                </div>
+              </div>
+              <div class="product-footer">
+                <div class="price-box">
+                  <div class="price">Rp 235.000 <s style="opacity: 0.62; font-size: 0.82em; font-weight: 400; margin-left: 6px;">Rp 302.089</s></div>
+                  <small data-i18n="p_bundle_fmt">Hemat Rp 67.089 (22%) • 5 Paket Lengkap</small>
+                </div>
+                <a class="btn btn-gold btn-sm" href="https://pan-gamelan.myr.id/bundling/pan-gamelan-complete-producer-bundle-5-paket-wav-midi" target="_blank" rel="noopener" data-i18n="p_bundle_buy_btn">Beli Bundel</a>
+              </div>
+            </div>
+          </article>
+
           <!-- 1: SULING SAMPLE PACK (Featured Wide Showcase - Unggulan) -->
           <article class="product-card card-featured-wide" data-category="sample">
             <div class="product-cover">
@@ -3724,7 +3783,7 @@
               <span class="badge" data-i18n="badge_midi">Pola MIDI</span>
               <img src="images/optimized/cengkok-gender-midipack.jpg" width="900" height="900" loading="lazy" alt="Midi Pack Cengkok Gender Laku 4 Slendro Manyura">
               <button type="button" class="card-play-btn"
-                data-audio="audio/gender-slendro-manyura.mp3"
+                data-audio="audio/preview-gender-slendro-manyura.mp3"
                 data-title="Cengkok Gender Laku 4"
                 data-type="Pola MIDI • Gender Barung"
                 data-type-en="MIDI Pattern • Gender Barung"
@@ -3814,7 +3873,7 @@
                   <span data-i18n="port_maresik_sub">Iringan tari</span>
                 </div>
                 <button type="button" class="card-play-btn portfolio-play-btn"
-                  data-audio="audio/Musik Tari Maresik.mp3"
+                  data-audio="audio/preview-musik-tari-maresik.mp3"
                   data-title="Musik Tari Maresik"
                   data-type="Karya PAN Gamelan • Iringan tari"
                   data-type-en="PAN Gamelan Work • Dance accompaniment"
@@ -3838,7 +3897,7 @@
                   </div>
                 </div>
                 <button type="button" class="card-play-btn portfolio-play-btn"
-                  data-audio="audio/Talu Telu (Sudah Rilis di Platform Musik).mp3"
+                  data-audio="audio/preview-talu-telu.mp3"
                   data-title="Talu Telu"
                   data-type="Karya PAN Gamelan • Rilis Resmi"
                   data-type-en="PAN Gamelan Work • Official Release"
@@ -3858,7 +3917,7 @@
                   <span data-i18n="port_ketawang_sub">Gendhing ketawang</span>
                 </div>
                 <button type="button" class="card-play-btn portfolio-play-btn"
-                  data-audio="audio/Ketawang Tawang Tangis.mp3"
+                  data-audio="audio/preview-ketawang-tawang-tangis.mp3"
                   data-title="Ketawang Tawang Tangis"
                   data-type="Karya PAN Gamelan • Gendhing ketawang"
                   data-type-en="PAN Gamelan Work • Ketawang composition"
@@ -4005,7 +4064,8 @@
         if (filter === 'all') {
           card.style.display = '';
         } else {
-          card.style.display = (card.dataset.category === filter) ? 'flex' : 'none';
+          const categories = (card.dataset.category || '').trim().split(/\s+/);
+          card.style.display = categories.includes(filter) ? 'flex' : 'none';
         }
       });
     }
@@ -4112,6 +4172,10 @@
       dockSubtitle.textContent = localizedSub || 'PAN Gamelan';
       if (checkoutLink) {
         dockActionLink.href = checkoutLink;
+        dockActionLink.style.display = '';
+      } else {
+        dockActionLink.removeAttribute('href');
+        dockActionLink.style.display = 'none';
       }
       updateDockI18n();
       audioDock.removeAttribute('inert');
@@ -4318,9 +4382,10 @@
         nav_studio: 'Studio Online',
         nav_contact: 'Kontak',
         nav_store: 'Toko Resmi',
-        hero_desc: 'Studio kreatif gamelan Jawa untuk produksi musik digital, sampel WAV, dan MIDI.',
-        hero_cta_primary: 'Jelajahi Karya Kami',
-        hero_cta_secondary: 'Layanan & Jasa',
+        nav_cta_service: 'Pesan Jasa Musik',
+        hero_desc: 'Studio kreatif gamelan Jawa untuk jasa produksi musik kustom instrumental (iringan tari, scoring film/game, profil instansi) serta katalog sampel WAV & MIDI siap pakai di DAW.',
+        hero_cta_primary: 'Lihat Paket & Hitung Biaya',
+        hero_cta_secondary: 'Jelajahi Karya Kami',
         hero_cta_studio: 'Buka Studio Online',
         hero_trust_badge: '20+ Pembeli Aktif, Paket Suara & MIDI',
         hero_player_title: 'Dengarkan Karya PAN',
@@ -4339,6 +4404,9 @@
         about_std2_val: 'Slendro & Pelog Asli',
         about_std3_label: 'Lisensi',
         about_std3_val: 'Siap Produksi',
+        about_std4_label: 'Penanggung Jawab',
+        about_std4_val: 'Prasetyo Adhi Nugroho, S.Sn.',
+        about_cred_note: 'Berangkat dari latar karawitan & pedalangan (ISI Surakarta) serta pengalaman mengiringi pentas wayang dan tari, dipadukan dengan produksi musik digital modern.',
         craft_header: 'Instrumen di produk PAN',
         craft_badge: 'Pilih & dengarkan',
         craft_laras_label: 'Laras',
@@ -4370,18 +4438,20 @@
         pl_popular_badge: 'Paling Banyak Dipilih',
         pl_reg_name: 'Paket Reguler',
         pl_reg_f1: 'Gamelan instrumental penuh (produksi digital)',
-        pl_reg_f2: 'Ketukan presisi mengikuti video koreografi (Cut-to-Cue)',
+        pl_reg_f2: 'Ketukan presisi mengikuti video koreografi, adegan film, atau cue acara (Cut-to-Cue)',
         pl_reg_f3: '2× Sesi Revisi',
-        pl_reg_f4: 'File Audio Akhir WAV & MP3 Kualitas Panggung',
+        pl_reg_f4: 'File Audio Akhir WAV & MP3 Kualitas Panggung & Broadcast',
         pl_reg_btn: 'Pesan Paket Reguler',
         pl_prem_name: 'Paket Premium',
         pl_prem_f1: 'Gamelan penuh + orkestra / musik modern',
-        pl_prem_f2: 'Ketukan presisi mengikuti video koreografi (Cut-to-Cue)',
+        pl_prem_f2: 'Ketukan presisi mengikuti video koreografi, adegan film, atau cue acara (Cut-to-Cue)',
         pl_prem_f3: '3× Sesi Revisi',
         pl_prem_f4: 'File Audio Akhir WAV, MP3 & File Stems Terpisah',
         pl_prem_btn: 'Pesan Paket Premium',
         pl_extra_dur: '<strong>Ekstra Durasi (&gt; 7 Menit):</strong> +Rp 150.000 / menit tambahan',
         pl_dp: '<strong>Ketentuan Jadwal:</strong> Pembayaran DP 50% untuk mulai produksi &amp; booking jadwal',
+        pl_rev_note: '<strong>Cakupan Revisi:</strong> Penyesuaian tempo, dinamika, balans instrumen, &amp; titik cue sesuai brief awal yang disepakati',
+        pl_usage_note: '<strong>Hak Penggunaan Karya:</strong> Hak penggunaan diberikan sesuai kesepakatan ruang lingkup proyek (pementasan, film/game, profil instansi, atau publikasi klien) dan tunduk pada ketentuan lisensi pustaka instrumen/materi pihak ketiga yang digunakan',
         calc_title: 'Kalkulator Estimasi Musik Kustom',
         calc_subtitle: 'Pilih paket, durasi, dan opsi add-on untuk menghitung estimasi biaya serta DP 50%.',
         calc_step1: '1. Pilih Paket',
@@ -4412,6 +4482,15 @@
         filter_sample: 'Paket Suara (WAV)',
         filter_midi: 'Pola Tabuhan (MIDI)',
         cat_all_btn: 'Lihat Semua Produk',
+        badge_bundle_5in1: 'Bundel Lengkap 5-in-1 • Hemat Rp 67.089',
+        p_bundle_title: 'PAN Gamelan Complete Producer Bundle (5 Paket WAV & MIDI)',
+        p_bundle_desc: 'Paket hemat berisi seluruh 5 produk WAV & MIDI karawitan Jawa Laras Slendro (Suling WAV, Bonang Slendro WAV, Gambang MIDI, Bonang MIDI, & Gender Laku 4 MIDI) beserta PDF notasi & panduan peta nada DAW.',
+        pill_bundle_wav: '2 Sample Pack WAV 24-bit',
+        pill_bundle_midi: '3 MIDI Pack (115 File MIDI)',
+        pill_bundle_laras: 'Laras Slendro (Manyura & Sanga)',
+        pill_bundle_pdf: 'PDF Notasi & Key Mapping',
+        p_bundle_fmt: 'Hemat Rp 67.089 (22%) • 5 Paket Lengkap',
+        p_bundle_buy_btn: 'Beli Bundel',
         badge_featured_wav: 'Paket Suara Unggulan',
         badge_wav: 'Paket Suara',
         badge_midi: 'Pola MIDI',
@@ -4501,9 +4580,10 @@
         nav_studio: 'Online Studio',
         nav_contact: 'Contact',
         nav_store: 'Official Store',
-        hero_desc: 'Javanese gamelan studio for digital music production, WAV samples, and MIDI.',
-        hero_cta_primary: 'Explore Our Works',
-        hero_cta_secondary: 'Services & Custom',
+        nav_cta_service: 'Order Custom Music',
+        hero_desc: 'Javanese gamelan creative studio for custom instrumental music production (dance accompaniment, film/game scoring, institutional profiles) and DAW-ready WAV & MIDI packs.',
+        hero_cta_primary: 'Packages & Cost Calculator',
+        hero_cta_secondary: 'Explore Our Works',
         hero_cta_studio: 'Open Online Studio',
         hero_trust_badge: '20+ Active Buyers, Sample & MIDI Packs',
         hero_player_title: 'Listen to PAN Works',
@@ -4522,6 +4602,9 @@
         about_std2_val: 'Authentic Slendro & Pelog',
         about_std3_label: 'Licensing',
         about_std3_val: 'Production Ready',
+        about_std4_label: 'Studio Lead',
+        about_std4_val: 'Prasetyo Adhi Nugroho, S.Sn.',
+        about_cred_note: 'Grounded in Javanese karawitan and pedalangan background (ISI Surakarta) with wayang and dance accompaniment experience, combined with modern digital music production.',
         craft_header: 'Instruments in PAN Products',
         craft_badge: 'Select & listen',
         craft_laras_label: 'Tuning',
@@ -4553,18 +4636,20 @@
         pl_popular_badge: 'Most Popular',
         pl_reg_name: 'Regular Package',
         pl_reg_f1: 'Full gamelan instrumental (digital production)',
-        pl_reg_f2: 'Frame-accurate timing synced to choreography video (Cut-to-Cue)',
+        pl_reg_f2: 'Frame-accurate timing synced to choreography, film scenes, or event cues (Cut-to-Cue)',
         pl_reg_f3: '2× Revision Sessions',
-        pl_reg_f4: 'Stage-Ready WAV & MP3 Audio Master',
+        pl_reg_f4: 'Stage & Broadcast-Ready WAV & MP3 Audio Master',
         pl_reg_btn: 'Order Regular Package',
         pl_prem_name: 'Premium Package',
         pl_prem_f1: 'Full gamelan + orchestra / modern hybrid',
-        pl_prem_f2: 'Frame-accurate timing synced to choreography video (Cut-to-Cue)',
+        pl_prem_f2: 'Frame-accurate timing synced to choreography, film scenes, or event cues (Cut-to-Cue)',
         pl_prem_f3: '3× Revision Sessions',
         pl_prem_f4: 'Final WAV, MP3 & Separate Instrument Stems',
         pl_prem_btn: 'Order Premium Package',
         pl_extra_dur: '<strong>Extra Duration (&gt; 7 Minutes):</strong> +Rp 150.000 / additional minute',
         pl_dp: '<strong>Booking Terms:</strong> 50% down payment to start production &amp; lock schedule',
+        pl_rev_note: '<strong>Revision Scope:</strong> Adjustments to tempo, dynamics, instrument balance, &amp; cue points based on the agreed initial brief',
+        pl_usage_note: '<strong>Usage Rights:</strong> Usage rights are granted according to the agreed project scope (stage performance, film/game, institutional profile, or client publication) and subject to applicable third-party library/material license terms',
         calc_title: 'Custom Music Cost Calculator',
         calc_subtitle: 'Select package, duration, and add-ons to estimate total cost and 50% DP.',
         calc_step1: '1. Select Package',
@@ -4595,6 +4680,15 @@
         filter_sample: 'Sample Packs (WAV)',
         filter_midi: 'MIDI Packs',
         cat_all_btn: 'View All Products',
+        badge_bundle_5in1: '5-in-1 Complete Bundle • Save Rp 67.089',
+        p_bundle_title: 'PAN Gamelan Complete Producer Bundle (5 WAV & MIDI Packs)',
+        p_bundle_desc: 'Complete value bundle containing all 5 Javanese gamelan Slendro WAV & MIDI packs (Suling WAV, Bonang Slendro WAV, Gambang MIDI, Bonang MIDI, & Gender Laku 4 MIDI) with notation & DAW key-mapping PDFs.',
+        pill_bundle_wav: '2 WAV Sample Packs (24-bit)',
+        pill_bundle_midi: '3 MIDI Packs (115 MIDI Files)',
+        pill_bundle_laras: 'Slendro Tuning (Manyura & Sanga)',
+        pill_bundle_pdf: 'Notation & Key Mapping PDFs',
+        p_bundle_fmt: 'Save Rp 67.089 (22%) • All 5 Packs Included',
+        p_bundle_buy_btn: 'Buy Bundle',
         badge_featured_wav: 'Sample Pack Featured',
         badge_wav: 'Sample Pack',
         badge_midi: 'MIDI Pack',
