@@ -10,25 +10,22 @@ Engine  : 100% Gratis Server (HTML5/CSS3/Vanilla JS + Native Audio API)
 --------------------------------------------------------------------------------
 📁 STRUKTUR FOLDER
 --------------------------------------------------------------------------------
-PAN-Gamelan-Website/
-├── index.html                  -> File utama website (Editorial Redesign)
-├── logo-pan-gamelan.png        -> Logo resmi PAN Gamelan
-├── suling.png                  -> Gambar ilustrasi suling
-├── images/                     -> Aset visual gamelan, karakter & 3D box produk
-├── audio/                      -> Folder cuplikan audio MP3 preview
-│   ├── gender-slendro-manyura.mp3
-│   ├── suling-slendro-manyura.mp3
-│   ├── suling-slendro-sanga.mp3
-│   └── pan-gamelan-signature.mp3
-└── README.txt                  -> Panduan penggunaan ini
+index.html, images/, audio/       Halaman utama dan asetnya
+studio.html, studio/, audio/studio/   Studio serta katalog instrumen
+studio-server.mjs                 Server lokal untuk Studio
+scripts/, tests/, docs/           Alat pengelola, pengujian dan panduan beta
 
---------------------------------------------------------------------------------
-🚀 CARA MENJALANKAN DI LAPTOP (OFFLINE)
---------------------------------------------------------------------------------
-1. Klik ganda file "index.html" untuk membuka langsung di Google Chrome,
-   Microsoft Edge, atau Mozilla Firefox.
-2. Semua fitur (Audio Player, filter produk, animasi) langsung aktif tanpa 
-   perlu install software server apa pun.
+MENJALANKAN DAN MENGUJI DI LAPTOP
+
+Buka index.html untuk pratinjau beranda. Gunakan Node.js 24 untuk Studio.
+Jalankan node studio-server.mjs lalu buka http://127.0.0.1:8080/studio.html.
+Server hanya melayani Studio. Tautan beranda mengarah ke situs resmi.
+Untuk uji dengan perangkat lain di jaringan tepercaya, jalankan
+node studio-server.mjs --lan. Ini membuka semua antarmuka IPv4.
+Batasi firewall ke jaringan lokal, jangan teruskan port ke internet.
+Server membatasi 8 room dengan maksimal 12 tamu per room.
+Jalankan node --test tests/*.test.mjs dari folder proyek untuk semua tes.
+Tes integrasi Google dan Cloudflare memakai simulasi lokal.
 
 --------------------------------------------------------------------------------
 🔗 PENGATURAN LINK CHECKOUT & WHATSAPP
@@ -41,21 +38,24 @@ per produk (misal: https://pan-gamelan.myr.id/pl/nama-produk), Anda cukup
 mengedit atribut `href` dan `data-link` pada kartu produk di `index.html`.
 
 Mengganti Nomor WhatsApp Konsultasi Jasa:
-Cari teks: `https://wa.me/6281234567890`
-Ganti nomor `6281234567890` dengan nomor WhatsApp bisnis Anda.
+Cari teks: `phone=6281225966778`
+Ganti nomor `6281225966778` dengan nomor WhatsApp bisnis Anda di setiap
+tautan dan kode JavaScript yang ditemukan dalam `index.html`.
 
 --------------------------------------------------------------------------------
-🌐 CARA PUBLISH KE INTERNET SECARA GRATIS (RP 0)
---------------------------------------------------------------------------------
-PILIHAN A — Vercel (Paling Mudah & Kencang):
-1. Buka https://vercel.com lalu daftar/login gratis (bisa pakai akun Google).
-2. Upload/drag folder "PAN-Gamelan-Website" ke dashboard Vercel.
-3. Website Anda langsung live di internet dengan alamat gratis, misalnya:
-   `pangamelan.vercel.app` (lengkap dengan HTTPS/SSL gratis selamanya).
+PERSIAPAN BERKAS SITUS
 
-PILIHAN B — GitHub Pages:
-1. Buat repository baru di GitHub (misal: `pan-gamelan-web`).
-2. Upload seluruh isi folder ini.
-3. Buka menu Settings -> Pages -> pilih branch "main" -> Save.
-4. Website langsung aktif di `username.github.io/pan-gamelan-web`.
+1. Jalankan node scripts/siapkan-web.mjs. Perintah hanya membuat folder
+   dist/web-<waktu> baru. Periksa hasilnya sebelum menerbitkan.
+2. Gunakan HANYA isi folder hasil itu sebagai artefak GitHub Pages atau
+   direktori keluaran hosting statis. Hindari publikasi dari root branch.
+   Jangan unggah direktori proyek, arsip, undangan atau kredensial.
+3. Saat publikasi disetujui, pastikan sumber Pages mengarah ke artefak
+   terpilih dan berkas internal lama tidak lagi tersedia. Repositori publik
+   tetap dapat dibaca terpisah dari situs. Simpan data privat di luar Git.
+4. Server lokal tidak disertakan. Multiplayer di hosting statis memakai
+   PeerJS dan memerlukan internet. Pengaturan beta ada di docs/closed-beta.md.
+
+GitHub Actions menjalankan seluruh tes dan memeriksa pembuatan folder publik
+tanpa mengunggah hasilnya.
 ================================================================================

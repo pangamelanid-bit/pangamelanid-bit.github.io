@@ -2,3 +2,14 @@
 cloudflared.exe
 .DS_Store
 Thumbs.db
+/dist/
+*.zip
+*.pem
+*.key
+*.pfx
+*.p12
+.env
+.env.*
+/Undangan-Saron.txt
+/docs/closed-beta-saron.md
+/uji-saron.html

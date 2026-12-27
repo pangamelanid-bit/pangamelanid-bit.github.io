@@ -2118,6 +2118,21 @@
       flex-shrink: 0;
       max-width: 100%;
     }
+    .saron-guide {
+      margin-top: 16px;
+      color: var(--c-dce5f8);
+      font-size: 0.9rem;
+      line-height: 1.62;
+      overflow-wrap: anywhere;
+    }
+    .saron-guide summary {
+      color: var(--gold);
+      cursor: pointer;
+      padding: 10px 0;
+      font-weight: 600;
+    }
+    .saron-guide ol { padding-left: 1.5em; margin-bottom: 16px; list-style: decimal; }
+    .saron-guide li { margin-bottom: 6px; }
     .product-footer {
       display: flex;
       align-items: center;
@@ -3615,21 +3630,36 @@
             <div class="product-body">
               <div>
                 <h3>PAN Gamelan Saron Barung VST3 — 0.1.0 Beta</h3>
-                <p data-i18n="p_saron_desc">Hadirkan suara Saron Barung gamelan Jawa dalam produksi musik Anda. Versi beta awal ini tersedia gratis untuk Windows 64-bit dan DAW yang mendukung VST3.</p>
+                <p data-i18n="p_saron_desc">Uji Saron Barung di DAW yang mendukung VST3 pada Windows 64-bit.</p>
                 <div class="specs-list">
                   <span class="spec-pill">Windows 64-bit</span>
                   <span class="spec-pill">VST3</span>
                   <span class="spec-pill">Slendro 9 · Pelog 12 · Pelog 7</span>
                 </div>
-                <p id="saron-access-note" data-i18n="p_saron_access">Masuk dengan akun Google dan ajukan akses. Unduhan tersedia setelah permintaan Anda disetujui secara manual.</p>
+                <p id="saron-access-note" data-i18n="p_saron_access">Daftar dengan akun Google. Hanya peserta terpilih yang menerima akses pribadi lewat email. Kirim laporan dalam 7 hari setelah akses dan undangan diterima, termasuk jika instalasi gagal.</p>
               </div>
               <div class="product-footer">
                 <div class="price-box">
                   <div class="price" data-i18n="p_saron_free">Gratis</div>
-                  <small>0.1.0 Beta · ZIP 147 MB</small>
+                  <small>0.1.0 Beta · Windows x64</small>
                 </div>
-                <a class="btn btn-gold btn-sm" href="https://drive.google.com/file/d/1Ll4eiRZuubxn1uAf3fsEa1oKq8mGiixA/view?usp=drivesdk" target="_blank" rel="noopener" aria-describedby="saron-access-note" data-i18n="p_saron_cta">Ajukan Akses Beta Gratis</a>
+                <a class="btn btn-gold btn-sm" href="https://docs.google.com/forms/d/e/1FAIpQLSeDqCn3AZr7d79q_mFaMoFNMrY9n7cpsw-8Eua8DWy1qh9kng/viewform" target="_blank" rel="noopener" aria-describedby="saron-access-note" data-i18n="p_saron_cta">Daftar Closed Beta</a>
               </div>
+              <details class="saron-guide" id="panduan-saron">
+                <summary data-i18n="p_saron_guide">Sudah diundang? Panduan dan laporan uji</summary>
+                <p data-i18n="p_saron_start">Gunakan email undangan untuk verifikasi OTP dan akun Google yang sama untuk laporan. Jangan bagikan OTP atau ZIP. Jika akses ditolak atau versi lain sudah terpasang, hubungi tim.</p>
+                <ol>
+                  <li data-i18n="p_saron_install">Cocokkan SHA-256 ZIP dengan acuan tim. Jika berbeda, acuan tidak tersedia, atau ada peringatan keamanan, berhenti dan laporkan. Untuk paket rilis, tutup DAW dan ikuti panduan instalasi versi tersebut. ZIP simulasi tidak perlu diinstal.</li>
+                  <li data-i18n="p_saron_scan">Pindai ulang VST3 di DAW dan cari PAN GAMELAN JAWA.</li>
+                  <li data-i18n="p_saron_open">Buka proyek kosong dan tambahkan instrumen ke trek baru.</li>
+                  <li data-i18n="p_saron_play">Atur volume rendah. Mainkan beberapa nada MIDI dan periksa bunyinya.</li>
+                  <li data-i18n="p_saron_save">Simpan proyek berisi klip MIDI buatan sendiri. Buka kembali dan periksa suara serta pengaturannya.</li>
+                  <li data-i18n="p_saron_export">Ekspor klip ke audio. Dengarkan dan bandingkan dengan pemutaran di DAW.</li>
+                </ol>
+                <p data-i18n="p_saron_task">Kerjakan tugas sesuai kelompok di undangan. A — buka ulang DAW tanpa memindai. B — coba satu nada dengan tiga velocity. C — bandingkan ketiga mode bilah. D — putar klip berulang selama 10 menit lalu ekspor.</p>
+                <p data-i18n="p_saron_proof">Laporkan sebelum tenggat di email. Sertakan catatan langkah, hasil yang diharapkan dan hasil aktual atau tautan bukti privat tanpa data pribadi. Jika terhenti, catat pesan kesalahan dan tandai langkah berikutnya “Terhambat”.</p>
+                <a class="btn btn-gold btn-sm" href="https://docs.google.com/forms/d/e/1FAIpQLSdd42o74R_nuQ7Y-hoDeHerdkbmasKpOfETKvwV0zAAQ-vpHQ/viewform" target="_blank" rel="noopener" data-i18n="p_saron_report">Kirim Laporan Pengujian</a>
+              </details>
             </div>
           </article>
 
@@ -4121,6 +4151,8 @@
 
     let currentTrigger = null;
     let currentDockLink = '';
+    let dockCraft = null;
+    let dockRequest = 0;
     let dockErrorState = '';
 
     function formatTime(seconds) {
@@ -4157,8 +4189,8 @@
         dockSubtitle.textContent = dict.dock_err_play;
       } else if (dockErrorState === 'load') {
         dockSubtitle.textContent = dict.dock_err_load;
-      } else if (currentTrigger.id === 'craftListenBtn' && craftActiveBtn) {
-        const d = craftActiveBtn.dataset;
+      } else if (dockCraft) {
+        const d = dockCraft;
         dockTitle.textContent = isEn && d.titleEn ? d.titleEn : d.title;
         const product = isEn && d.productEn ? d.productEn : d.product;
         dockSubtitle.textContent = (isEn ? 'Sample • ' : 'Contoh suara • ') + product;
@@ -4175,22 +4207,31 @@
       }
     }
 
+    async function playDockAudio() {
+      const request = ++dockRequest;
+      dockErrorState = '';
+      updateDockI18n();
+      try {
+        await audio.play();
+      } catch (error) {
+        if (request !== dockRequest || error?.name === 'AbortError' || dockErrorState === 'load') return;
+        dockErrorState = 'play';
+        updateDockI18n();
+      }
+    }
+
     function playTrack(audioSrc, title, subtitle, checkoutLink, triggerEl) {
       if (currentTrigger === triggerEl && decodeURIComponent(audio.src).includes(audioSrc) && !audio.paused) {
+        ++dockRequest;
         audio.pause();
         return;
       }
       resetAllButtons();
       currentTrigger = triggerEl;
+      dockCraft = triggerEl === craftListenBtn && craftActiveBtn ? { ...craftActiveBtn.dataset } : null;
       currentDockLink = checkoutLink || '';
       dockErrorState = '';
       audio.src = audioSrc;
-      audio.play().catch(e => {
-        console.log('Audio play info:', e);
-        dockErrorState = 'play';
-        updateDockI18n();
-      });
-
       const dict = (typeof I18N !== 'undefined' && I18N[currentLang]) || null;
       dockTitle.textContent = title || (dict ? dict.dock_default_title : 'Audio Preview');
       const isEn = typeof currentLang !== 'undefined' && currentLang === 'en';
@@ -4203,7 +4244,7 @@
         dockActionLink.removeAttribute('href');
         dockActionLink.style.display = 'none';
       }
-      updateDockI18n();
+      playDockAudio();
       audioDock.removeAttribute('inert');
       audioDock.classList.add('active');
       document.body.classList.add('dock-open');
@@ -4273,8 +4314,9 @@
     });
 
     dockPlayPauseBtn.addEventListener('click', () => {
-      if (audio.paused) audio.play();
-      else audio.pause();
+      if (audio.paused) return playDockAudio();
+      ++dockRequest;
+      audio.pause();
     });
 
     dockProgress.addEventListener('click', (e) => {
@@ -4303,6 +4345,7 @@
 
     dockCloseBtn.addEventListener('click', () => {
       const hadFocus = audioDock.contains(document.activeElement);
+      ++dockRequest;
       audio.pause();
       audioDock.classList.remove('active');
       audioDock.setAttribute('inert', '');
@@ -4508,10 +4551,21 @@
         filter_sample: 'Paket Suara (WAV)',
         filter_midi: 'Pola Tabuhan (MIDI)',
         filter_vst3: 'Plugin VST3',
-        p_saron_desc: 'Hadirkan suara Saron Barung gamelan Jawa dalam produksi musik Anda. Versi beta awal ini tersedia gratis untuk Windows 64-bit dan DAW yang mendukung VST3.',
-        p_saron_access: 'Masuk dengan akun Google dan ajukan akses. Unduhan tersedia setelah permintaan Anda disetujui secara manual.',
+        p_saron_desc: 'Uji Saron Barung di DAW yang mendukung VST3 pada Windows 64-bit.',
+        p_saron_access: 'Daftar dengan akun Google. Hanya peserta terpilih yang menerima akses pribadi lewat email. Kirim laporan dalam 7 hari setelah akses dan undangan diterima, termasuk jika instalasi gagal.',
         p_saron_free: 'Gratis',
-        p_saron_cta: 'Ajukan Akses Beta Gratis',
+        p_saron_cta: 'Daftar Closed Beta',
+        p_saron_guide: 'Sudah diundang? Panduan dan laporan uji',
+        p_saron_start: 'Gunakan email undangan untuk verifikasi OTP dan akun Google yang sama untuk laporan. Jangan bagikan OTP atau ZIP. Jika akses ditolak atau versi lain sudah terpasang, hubungi tim.',
+        p_saron_install: 'Cocokkan SHA-256 ZIP dengan acuan tim. Jika berbeda, acuan tidak tersedia, atau ada peringatan keamanan, berhenti dan laporkan. Untuk paket rilis, tutup DAW dan ikuti panduan instalasi versi tersebut. ZIP simulasi tidak perlu diinstal.',
+        p_saron_scan: 'Pindai ulang VST3 di DAW dan cari PAN GAMELAN JAWA.',
+        p_saron_open: 'Buka proyek kosong dan tambahkan instrumen ke trek baru.',
+        p_saron_play: 'Atur volume rendah. Mainkan beberapa nada MIDI dan periksa bunyinya.',
+        p_saron_save: 'Simpan proyek berisi klip MIDI buatan sendiri. Buka kembali dan periksa suara serta pengaturannya.',
+        p_saron_export: 'Ekspor klip ke audio. Dengarkan dan bandingkan dengan pemutaran di DAW.',
+        p_saron_task: 'Kerjakan tugas sesuai kelompok di undangan. A — buka ulang DAW tanpa memindai. B — coba satu nada dengan tiga velocity. C — bandingkan ketiga mode bilah. D — putar klip berulang selama 10 menit lalu ekspor.',
+        p_saron_proof: 'Laporkan sebelum tenggat di email. Sertakan catatan langkah, hasil yang diharapkan dan hasil aktual atau tautan bukti privat tanpa data pribadi. Jika terhenti, catat pesan kesalahan dan tandai langkah berikutnya “Terhambat”.',
+        p_saron_report: 'Kirim Laporan Pengujian',
         cat_all_btn: 'Lihat Semua Produk',
         badge_bundle_5in1: 'Bundel Lengkap 5-in-1 • Hemat Rp 67.089',
         p_bundle_title: 'PAN Gamelan Complete Producer Bundle (5 Paket WAV & MIDI)',
@@ -4711,10 +4765,21 @@
         filter_sample: 'Sample Packs (WAV)',
         filter_midi: 'MIDI Packs',
         filter_vst3: 'VST3 Plugins',
-        p_saron_desc: 'Bring the sound of Javanese Saron Barung into your music production. This early beta is free for 64-bit Windows and DAWs that support VST3.',
-        p_saron_access: 'Sign in with your Google account and request access. Downloads become available after your request is manually approved.',
+        p_saron_desc: 'Test Saron Barung in a VST3-compatible DAW on 64-bit Windows.',
+        p_saron_access: 'Register with a Google account. Selected testers receive private access by email. Report within 7 days of receiving both access and the invitation, even if installation fails.',
         p_saron_free: 'Free',
-        p_saron_cta: 'Request Free Beta Access',
+        p_saron_cta: 'Apply for Closed Beta',
+        p_saron_guide: 'Already invited? Test guide and report',
+        p_saron_start: 'Use the invited email for OTP verification and the same Google account for reporting. Do not share the OTP or ZIP. Contact the team if access is denied or another version is installed.',
+        p_saron_install: 'Check the ZIP against the SHA-256 supplied by the team. Stop and report any mismatch, missing reference or security warning. For a release, close your DAW and follow its version-specific installation guide. Simulation ZIPs require no installation.',
+        p_saron_scan: 'Rescan VST3 plugins in your DAW and find PAN GAMELAN JAWA.',
+        p_saron_open: 'Open an empty project and add the instrument to a new track.',
+        p_saron_play: 'Start at low volume. Play a few MIDI notes and check the sound.',
+        p_saron_save: 'Save the project with your own MIDI clip. Reopen it and check the sound and settings.',
+        p_saron_export: 'Export the clip to audio. Listen and compare it with playback in your DAW.',
+        p_saron_task: 'Follow your assigned task. A — restart the DAW without rescanning. B — play one note at three velocities. C — compare all three tuning modes. D — loop the clip for 10 minutes, then export.',
+        p_saron_proof: 'Report by the deadline in your email. Include steps, expected and actual results or a private evidence link without personal data. If blocked, record the error and mark subsequent steps “Terhambat” (blocked).',
+        p_saron_report: 'Submit Test Report',
         cat_all_btn: 'View All Products',
         badge_bundle_5in1: '5-in-1 Complete Bundle • Save Rp 67.089',
         p_bundle_title: 'PAN Gamelan Complete Producer Bundle (5 WAV & MIDI Packs)',
@@ -4787,12 +4852,13 @@
       }
     };
 
-    let currentLang = localStorage.getItem('pan_lang') === 'en' ? 'en' : 'id';
+    let currentLang = 'id';
+    try { currentLang = localStorage.getItem('pan_lang') === 'en' ? 'en' : 'id'; } catch (_) {}
     const langBtns = document.querySelectorAll('.lang-btn');
 
     function applyLanguage(lang) {
       currentLang = lang === 'en' ? 'en' : 'id';
-      localStorage.setItem('pan_lang', currentLang);
+      try { localStorage.setItem('pan_lang', currentLang); } catch (_) {}
       document.documentElement.lang = currentLang;
       const dict = I18N[currentLang];
       if (dict.page_title) document.title = dict.page_title;

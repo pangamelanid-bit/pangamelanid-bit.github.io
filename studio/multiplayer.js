@@ -5,6 +5,7 @@
  */
 const ROOM_PREFIX = 'pangamelan-studio-';
 const CONNECT_TIMEOUT_MS = 15000;
+const HOST_MESSAGE_TYPES = new Set(['clock_pong', 'roster_sync', 'tempo', 'tune']);
 const PEER_CONFIG = {
   debug: 1,
   pingInterval: 15000,
@@ -45,6 +46,7 @@ export class MultiplayerManager {
     this.peer = null;
     this.eventSource = null;
     this.roomCode = null;
+    this.hostPeerId = null;
     this.isHost = false;
     this._manuallyLeaving = false;
     this._reconnectAttempts = 0;
@@ -53,6 +55,7 @@ export class MultiplayerManager {
     this._clockPingTimer = null;
     this._clockBurstTimers = [];
     this.connections = new Map(); // peerId -> DataConnection | RelayConnection
+    this.instruments = [];
     this.roster = new Map(); // peerId -> { id, name, instId, scale, isHost }
 
     this.localProfile = {
@@ -166,18 +169,29 @@ export class MultiplayerManager {
     }
   }
 
-  _postRelay(room, from, to, payload) {
-    if (typeof fetch !== 'function') return;
-    fetch('/api/studio-room/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ room, from, to, payload })
-    }).catch((err) => {
-      console.warn('[Multiplayer] Relay send error:', err);
-    });
+  _relayLost(es) {
+    if (!es || this.eventSource !== es || this._manuallyLeaving) return;
+    this.leaveRoom();
+    this._manuallyLeaving = false;
+    this.onStatusChange('error', 'Sesi room lokal terputus. Silakan hubungkan kembali.');
   }
 
-  _createRelayConn(remotePeerId, roomCode, selfId) {
+  async _postRelay(room, from, to, payload, token) {
+    const es = this.eventSource;
+    if (!es || this._manuallyLeaving) return;
+    try {
+      const res = await fetch('/api/studio-room/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ room, from, to, payload })
+      });
+      if (!res.ok) this._relayLost(es);
+    } catch {
+      this._relayLost(es);
+    }
+  }
+
+  _createRelayConn(remotePeerId, roomCode, selfId, token) {
     const listeners = new Map();
     const conn = {
       peer: remotePeerId,
@@ -191,7 +205,7 @@ export class MultiplayerManager {
       },
       send: (payload) => {
         if (!conn.open) return;
-        this._postRelay(roomCode, selfId, remotePeerId, payload);
+        this._postRelay(roomCode, selfId, remotePeerId, payload, token);
       },
       close() {
         if (!conn.open && conn._closed) return;
@@ -207,6 +221,7 @@ export class MultiplayerManager {
     const id = 'host-' + Math.random().toString(36).slice(2, 8);
     return new Promise((resolve) => {
       let settled = false;
+      let token;
       const url = `/api/studio-room/events?room=${encodeURIComponent(code)}&peerId=${encodeURIComponent(id)}&role=host`;
       const es = new EventSource(url);
       this.eventSource = es;
@@ -233,6 +248,7 @@ export class MultiplayerManager {
         if (this.eventSource !== es) return;
         clearTimeout(timer);
         const info = JSON.parse(e.data || '{}');
+        token = e.lastEventId;
         this.roomCode = info.room || code;
         this.localProfile.id = id;
         this.roster.clear();
@@ -249,7 +265,7 @@ export class MultiplayerManager {
         if (this.eventSource !== es) return;
         const { peerId } = JSON.parse(e.data || '{}');
         if (!peerId) return;
-        const conn = this._createRelayConn(peerId, this.roomCode, id);
+        const conn = this._createRelayConn(peerId, this.roomCode, id, token);
         this.setupConnection(conn);
         conn.open = true;
         conn.emit('open');
@@ -270,7 +286,8 @@ export class MultiplayerManager {
       });
 
       es.addEventListener('room-error', (e) => {
-        if (this.eventSource !== es || settled) return;
+        if (this.eventSource !== es) return;
+        if (settled) return this._relayLost(es);
         clearTimeout(timer);
         settled = true;
         es.close();
@@ -281,7 +298,11 @@ export class MultiplayerManager {
 
       es.onerror = () => {
         if (this.eventSource !== es || this._manuallyLeaving) return;
-        if (!settled && es.readyState === EventSource.CLOSED) {
+        if (settled) {
+          if (es.readyState === EventSource.CLOSED) return this._relayLost(es);
+          return this.onStatusChange('connecting', 'Menghubungkan kembali ke room lokal...');
+        }
+        if (es.readyState === EventSource.CLOSED) {
           clearTimeout(timer);
           settled = true;
           this.onStatusChange('error', 'Server room lokal tidak terjangkau.');
@@ -343,8 +364,9 @@ export class MultiplayerManager {
           const resolvedRoom = info.room || targetCode;
           const hostId = info.hostId;
           this.roomCode = resolvedRoom;
+          this.hostPeerId = hostId;
           this.localProfile.id = id;
-          hostConn = this._createRelayConn(hostId, resolvedRoom, id);
+          hostConn = this._createRelayConn(hostId, resolvedRoom, id, e.lastEventId);
           this.setupConnection(hostConn, () => {
             if (this.peer !== peerShim) return;
             this.onStatusChange('connected', `Terhubung ke ${resolvedRoom}`);
@@ -359,18 +381,18 @@ export class MultiplayerManager {
 
         es.addEventListener('msg', (e) => {
           if (this.eventSource !== es) return;
-          const { payload } = JSON.parse(e.data || '{}');
-          hostConn?.emit('data', payload);
+          const { from, payload } = JSON.parse(e.data || '{}');
+          if (hostConn && from === hostConn.peer) hostConn.emit('data', payload);
         });
 
         es.addEventListener('room-closed', () => {
           if (this.eventSource !== es) return;
-          es.close();
-          hostConn?.close();
+          this._relayLost(es);
         });
 
         es.addEventListener('room-error', (e) => {
-          if (this.eventSource !== es || settled) return;
+          if (this.eventSource !== es) return;
+          if (settled) return this._relayLost(es);
           const err = JSON.parse(e.data || '{}');
           es.close();
           if (err.type === 'peer-unavailable' && fallbackCode && !triedFallback) {
@@ -383,7 +405,11 @@ export class MultiplayerManager {
 
         es.onerror = () => {
           if (this.eventSource !== es || this._manuallyLeaving) return;
-          if (!settled && es.readyState === EventSource.CLOSED) {
+          if (settled) {
+            if (es.readyState === EventSource.CLOSED) return this._relayLost(es);
+            return this.onStatusChange('connecting', 'Menghubungkan kembali ke room lokal...');
+          }
+          if (es.readyState === EventSource.CLOSED) {
             failJoin(`Server room lokal untuk ${targetCode} terputus.`);
           }
         };
@@ -536,8 +562,9 @@ export class MultiplayerManager {
 
       const connectToCode = (targetCode) => {
         this.roomCode = targetCode;
+        this.hostPeerId = ROOM_PREFIX + targetCode;
         this.onStatusChange('connecting', `2/2 Membuka jalur P2P ke ${targetCode}…`);
-        const conn = peer.connect(ROOM_PREFIX + targetCode, { reliable: true });
+        const conn = peer.connect(this.hostPeerId, { reliable: true });
         this.setupConnection(
           conn,
           () => {
@@ -634,7 +661,7 @@ export class MultiplayerManager {
     });
 
     conn.on('data', (data) => {
-      this.handleMessage(conn.peer, data);
+      if (this.connections.get(conn.peer) === conn) this.handleMessage(conn.peer, data);
     });
 
     conn.on('error', (err) => {
@@ -642,9 +669,8 @@ export class MultiplayerManager {
     });
 
     conn.on('close', () => {
-      if (this.connections.get(conn.peer) === conn) {
-        this.connections.delete(conn.peer);
-      }
+      if (this.connections.get(conn.peer) !== conn) return;
+      this.connections.delete(conn.peer);
       if (this.roster.has(conn.peer)) {
         this.roster.delete(conn.peer);
         this.emitRoster();
@@ -658,17 +684,53 @@ export class MultiplayerManager {
     });
   }
 
+  _notes({ instId, scale }) {
+    if (typeof scale !== 'string') return null;
+    const notes = this.instruments.find(i => i.id === instId)?.scales?.[scale];
+    return Array.isArray(notes) ? notes : null;
+  }
+
+  _profile(id, p) {
+    if (typeof id !== 'string' || !id || id.length > 128 || typeof p?.name !== 'string' ||
+        !p.name.trim() || p.name.length > 20 || !this._notes(p)) return null;
+    return { id, name: p.name.trim(), instId: p.instId, scale: p.scale, isHost: id === this.hostPeerId };
+  }
+
   handleMessage(fromPeerId, data) {
     if (!data || !data.type) return;
+    const fromHost = !this.isHost && this.hostPeerId !== null && fromPeerId === this.hostPeerId;
+    if (HOST_MESSAGE_TYPES.has(data.type) && !fromHost) return;
 
-    // Host relays performance events to all other guests
-    if (this.isHost && ['hit', 'damp', 'emote'].includes(data.type)) {
-      this.broadcast(data, fromPeerId);
+    if (!this.isHost && !fromHost) return;
+    const { type, instId, scale, noteId, velocity, text, bpm, running, anchorHostMs } = data;
+    if (type === 'tempo' || type === 'tempo_request') {
+      if (!Number.isFinite(bpm) || bpm < 40 || bpm > 180 || typeof running !== 'boolean') return;
+      if (anchorHostMs !== undefined && (!Number.isFinite(anchorHostMs) || anchorHostMs < 0 ||
+          anchorHostMs > Number.MAX_SAFE_INTEGER)) return;
+    }
+    if (type === 'tune' && (!Number.isFinite(data.cents) || Math.abs(data.cents) > 600)) return;
+    if (type === 'hit' || type === 'damp' || type === 'emote') {
+      const senderId = this.isHost ? fromPeerId : data.senderId ?? fromPeerId;
+      if (typeof senderId !== 'string' || !senderId || senderId.length > 128) return;
+      const senderName = this.roster.get(senderId)?.name || 'Pemain';
+      if (type === 'emote') {
+        if (typeof text !== 'string' || !text.trim() || text.length > 64) return;
+        data = { type, senderId, senderName, text };
+      } else {
+        const notes = this._notes(data);
+        if (!notes || (!(type === 'damp' && noteId === null) && !notes.some(n => n.id === noteId))) return;
+        data = { type, senderId, senderName, instId, scale, noteId };
+        if (type === 'hit') {
+          if (!Number.isFinite(velocity) || velocity < 0 || velocity > 1.2) return;
+          data.velocity = velocity;
+        }
+      }
+      if (this.isHost) this.broadcast(data, fromPeerId);
     }
 
     switch (data.type) {
       case 'clock_ping': {
-        if (this.isHost && typeof data.clientTimeMs === 'number') {
+        if (this.isHost && Number.isSafeInteger(data.clientTimeMs)) {
           const replyConn = this.connections.get(fromPeerId);
           if (replyConn?.open) {
             try {
@@ -683,7 +745,7 @@ export class MultiplayerManager {
         break;
       }
       case 'clock_pong': {
-        if (!this.isHost && typeof data.clientTimeMs === 'number' && typeof data.hostTimeMs === 'number') {
+        if (Number.isSafeInteger(data.clientTimeMs) && Number.isSafeInteger(data.hostTimeMs)) {
           const now = Date.now();
           const rtt = now - data.clientTimeMs;
           if (rtt >= 0 && rtt < 2000) {
@@ -699,8 +761,9 @@ export class MultiplayerManager {
       }
       case 'hello':
       case 'profile': {
-        if (data.profile) {
-          this.roster.set(fromPeerId, { ...data.profile, id: fromPeerId });
+        const profile = this._profile(fromPeerId, data.profile);
+        if (profile) {
+          this.roster.set(fromPeerId, profile);
           this.emitRoster();
           if (this.isHost) {
             this.broadcast({
@@ -715,9 +778,11 @@ export class MultiplayerManager {
         break;
       }
       case 'roster_sync': {
-        if (Array.isArray(data.roster)) {
+        if (Array.isArray(data.roster) && data.roster.length <= 128) {
+          const profiles = Array.from(data.roster, p => this._profile(p?.id, p));
+          if (profiles.some(p => !p) || new Set(profiles.map(p => p.id)).size !== profiles.length) return;
           this.roster.clear();
-          data.roster.forEach((p) => this.roster.set(p.id, p));
+          profiles.forEach(p => this.roster.set(p.id, p));
           this.roster.set(this.localProfile.id, { ...this.localProfile });
           this.emitRoster();
         }
@@ -862,6 +927,7 @@ export class MultiplayerManager {
       this.peer = null;
     }
     this.roomCode = null;
+    this.hostPeerId = null;
     this.isHost = false;
     this.roster.clear();
     this.emitRoster();

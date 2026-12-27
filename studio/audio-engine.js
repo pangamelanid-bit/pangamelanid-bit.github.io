@@ -162,27 +162,45 @@ export class GamelanAudioEngine {
     return this.loadedInstruments.has(`${instId}:${scaleKey}`);
   }
 
+  preloadRemoteInstruments(players, instruments, localId) {
+    const requested = new Set();
+    return Promise.all(players.map((player) => {
+      if (player.id === localId) return;
+      const inst = instruments.find((item) => item.id === player.instId);
+      const notes = inst && inst.scales[player.scale];
+      const key = `${player.instId}:${player.scale}`;
+      if (!Array.isArray(notes) || requested.has(key)) return;
+      requested.add(key);
+      return this.loadInstrument(inst.id, player.scale, notes).catch((err) => {
+        console.warn('[AudioEngine] Failed to preload remote instrument:', key, err);
+      });
+    }));
+  }
+
   async loadInstrument(instId, scaleKey, notes, onProgress) {
     const key = `${instId}:${scaleKey}`;
     if (this.loadedInstruments.has(key)) {
       if (onProgress) onProgress(1);
       return true;
     }
+    const total = notes.length;
+    if (!total) return false;
     this.ensureContext();
-    let done = 0;
-    const total = notes.length || 1;
+    let loaded = 0;
     // Batasi antrean fetch+decode agar CPU ponsel tidak tersendat saat pindah instrumen berbilah banyak
     const concurrency = Math.min(4, total);
     let cursor = 0;
     const worker = async () => {
       while (cursor < notes.length) {
         const note = notes[cursor++];
-        await this.fetchAndDecode(note.url);
-        done += 1;
-        if (onProgress) onProgress(done / total);
+        if (await this.fetchAndDecode(note.url)) {
+          loaded += 1;
+          if (onProgress) onProgress(loaded / total);
+        }
       }
     };
     await Promise.all(Array.from({ length: concurrency }, worker));
+    if (loaded !== total) return false;
     this.loadedInstruments.add(key);
     return true;
   }

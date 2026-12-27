@@ -7,6 +7,7 @@ const engine = new GamelanAudioEngine();
 let manifest = null;
 let currentInst = null;
 let currentScale = 'slendro';
+let instrumentLoadAttempt = 0;
 
 // Metronome state
 let metroTimer = null;
@@ -15,13 +16,11 @@ let metroBpm = 72;
 let metroBeat = 0;
 let metroAnchorHostMs = 0;
 let metroLastScheduledIndex = -1;
-let metroVisualTimers = [];
+const metroVisualTimers = new Set();
 let metroDragBroadcastTimer = null;
 
 // Recorder state
 let mediaRecorder = null;
-let recordedChunks = [];
-let isRecording = false;
 let recordStartTime = 0;
 let recordTimer = null;
 
@@ -32,6 +31,7 @@ const el = {
   instTitle: document.getElementById('instTitle'),
   instDesc: document.getElementById('instDesc'),
   loadBadge: document.getElementById('loadBadge'),
+  retryAudioBtn: document.getElementById('retryAudioBtn'),
   saronBarungBilahBtn: document.getElementById('saronBarungBilahBtn'),
   bonangOrderBtn: document.getElementById('bonangOrderBtn'),
   bonangPathetBtn: document.getElementById('bonangPathetBtn'),
@@ -139,24 +139,14 @@ function showToast(msg, variant = 'gold') {
   }, 2600);
 }
 
-function resolveSafeAudioUrl(instId, scaleKey, noteId, fallbackUrl) {
-  const inst = manifest?.instruments?.find((i) => i.id === instId);
-  const notes = inst?.scales?.[scaleKey] || inst?.scales?.both || [];
-  const found = notes.find((n) => n.id === noteId);
-  if (found?.url) return found.url;
-  if (
-    typeof fallbackUrl === 'string' &&
-    /^audio\/studio\/[a-z0-9/_-]+\.(mp3|pga|wav|ogg)$/i.test(fallbackUrl)
-  ) {
-    return fallbackUrl;
-  }
-  return null;
+function manifestNote(instId, scaleKey, noteId) {
+  const inst = manifest?.instruments?.find(i => i.id === instId);
+  const notes = inst?.scales?.[scaleKey];
+  return Array.isArray(notes) ? notes.find(n => n.id === noteId) : null;
 }
 
 function getNoteDetune(instId, scaleKey, noteId) {
-  const inst = manifest?.instruments?.find((i) => i.id === instId);
-  const notes = inst?.scales?.[scaleKey] || inst?.scales?.both || [];
-  const found = notes.find((n) => n.id === noteId);
+  const found = manifestNote(instId, scaleKey, noteId);
   if (found && typeof found.detune === 'number') return found.detune;
   if (instId === 'gambang' && scaleKey === 'pelog' && ['7ll', '7l', '7', '7h'].includes(noteId)) {
     return 145;
@@ -238,6 +228,8 @@ const mp = new MultiplayerManager({
       el.roomActiveBox.hidden = true;
       el.leaveRoomBtn.hidden = true;
     } else if (state === 'error') {
+      el.roomActiveBox.hidden = true;
+      el.leaveRoomBtn.hidden = !mp.peer;
       const saved = loadRoomSession();
       if (!mp.isHost && saved?.role === 'guest' && saved.roomCode && _guestRetryCount < 4) {
         _guestRetryCount += 1;
@@ -254,13 +246,14 @@ const mp = new MultiplayerManager({
   },
   onRosterChange: (players) => {
     renderRoster(players);
+    if (manifest) engine.preloadRemoteInstruments(players, manifest.instruments, mp.localProfile.id);
   },
   onRemoteHit: (data) => {
-    const safeUrl = resolveSafeAudioUrl(data.instId, data.scale, data.noteId, data.url);
+    const safeUrl = manifestNote(data.instId, data.scale, data.noteId)?.url;
     if (!safeUrl) return;
     // Play remote audio (auto lazy-fetches if not yet cached)
     engine.play(data.instId, data.scale, data.noteId, safeUrl, {
-      velocity: data.velocity || 1.0,
+      velocity: data.velocity ?? 1.0,
       pan: 0.12,
       noteDetune: getNoteDetune(data.instId, data.scale, data.noteId)
     });
@@ -392,6 +385,7 @@ function pulseRosterPlayer(peerId) {
 async function selectInstrument(instId) {
   const inst = manifest.instruments.find((i) => i.id === instId);
   if (!inst) return;
+  const attempt = ++instrumentLoadAttempt;
   currentInst = inst;
   el.instSelect.value = inst.id;
   el.instTitle.textContent = inst.name;
@@ -427,20 +421,25 @@ async function selectInstrument(instId) {
     renderRoster([]);
   }
 
-  if (engine.isInstrumentLoaded(inst.id, scaleKey)) {
-    el.loadBadge.textContent = 'Siap (0ms)';
-    el.loadBadge.dataset.ready = 'true';
-  } else {
+  el.retryAudioBtn.hidden = true;
+  let ready = engine.isInstrumentLoaded(inst.id, scaleKey);
+  if (!ready) {
     el.loadBadge.textContent = 'Memuat suara 0%';
     el.loadBadge.dataset.ready = 'false';
-    await engine.loadInstrument(inst.id, scaleKey, notes, (pct) => {
-      const p = Math.round(pct * 100);
-      if (currentInst.id === inst.id) {
-        el.loadBadge.textContent = p >= 100 ? 'Siap (0ms)' : `Memuat ${p}%`;
-        el.loadBadge.dataset.ready = p >= 100 ? 'true' : 'false';
-      }
-    });
+    try {
+      ready = await engine.loadInstrument(inst.id, scaleKey, notes, (progress) => {
+        if (attempt === instrumentLoadAttempt) {
+          el.loadBadge.textContent = `Memuat suara ${Math.floor(progress * 100)}%`;
+        }
+      });
+    } catch (err) {
+      console.warn('[Studio] Gagal memuat suara:', err);
+    }
   }
+  if (attempt !== instrumentLoadAttempt) return;
+  el.loadBadge.textContent = ready ? 'Siap' : 'Gagal memuat suara';
+  el.loadBadge.dataset.ready = String(ready);
+  el.retryAudioBtn.hidden = ready;
 }
 
 function applyGlobalTune(cents, broadcast = true) {
@@ -494,9 +493,8 @@ function clearMetroTimers() {
     clearTimeout(metroTimer);
     metroTimer = null;
   }
-  while (metroVisualTimers.length > 0) {
-    clearTimeout(metroVisualTimers.pop());
-  }
+  metroVisualTimers.forEach(timer => clearTimeout(timer));
+  metroVisualTimers.clear();
 }
 
 function scheduleNextMetroBeats() {
@@ -527,11 +525,12 @@ function scheduleNextMetroBeats() {
     const gatraBeat = (idx % 4) + 1;
     engine.playMetronomeAccent(gatraBeat === 4, delayMs / 1000);
     const vt = setTimeout(() => {
+      metroVisualTimers.delete(vt);
       if (!metroRunning) return;
       metroBeat = gatraBeat;
       updateGatraDots(gatraBeat);
     }, Math.round(delayMs));
-    metroVisualTimers.push(vt);
+    metroVisualTimers.add(vt);
   }
 
   metroTimer = setTimeout(scheduleNextMetroBeats, 25);
@@ -588,36 +587,65 @@ function setMetronome(running, broadcast = true, anchorHostMs = null) {
   }
 }
 
-function toggleRecording() {
-  if (!isRecording) {
-    const stream = engine.getRecordingStream();
-    if (!stream || typeof window.MediaRecorder === 'undefined') {
-      showToast('Browser ini belum mendukung perekaman audio.', 'warn');
+function resetRecorder() {
+  clearInterval(recordTimer);
+  mediaRecorder = null;
+  el.recordBtn.disabled = false;
+  el.recordBtn.classList.remove('is-recording');
+  el.recordBtn.setAttribute('aria-label', 'Rekam Sesi Audio');
+  el.recordBtn.querySelector('.rec-label').textContent = 'Rekam Sesi';
+  el.recordTime.textContent = '00:00';
+}
+
+async function toggleRecording() {
+  if (el.recordBtn.disabled) return;
+  el.recordBtn.disabled = true;
+  try {
+    if (mediaRecorder) {
+      mediaRecorder.stop();
       return;
     }
-    engine.unlock();
-    recordedChunks = [];
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-      ? 'audio/webm;codecs=opus'
-      : 'audio/webm';
-    mediaRecorder = new MediaRecorder(stream, { mimeType });
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    const Recorder = window.MediaRecorder;
+    const stream = Recorder && engine.getRecordingStream();
+    if (!stream) throw Error('unsupported');
+    await engine.unlock();
+    const formats = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    const mimeType = formats.find(type => Recorder.isTypeSupported?.(type));
+    const recorder = mimeType ? new Recorder(stream, { mimeType }) : new Recorder(stream);
+    const chunks = [];
+    mediaRecorder = recorder;
+    recorder.ondataavailable = e => {
+      if (e.data?.size) chunks.push(e.data);
     };
-    mediaRecorder.onstop = () => {
-      const blob = new Blob(recordedChunks, { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-      a.href = url;
-      a.download = `PAN-Gamelan-Jam-${stamp}.webm`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-      showToast('Rekaman berhasil diunduh!', 'gold');
+    recorder.onerror = () => {
+      if (mediaRecorder !== recorder) return;
+      resetRecorder();
+      showToast('Perekaman terhenti karena kesalahan audio.', 'warn');
     };
-
-    mediaRecorder.start(250);
-    isRecording = true;
+    recorder.onstop = () => {
+      if (mediaRecorder !== recorder) return;
+      resetRecorder();
+      const type = recorder.mimeType || chunks[0]?.type || mimeType;
+      if (!chunks.length || !type) return showToast('Rekaman kosong atau format tidak dikenal.', 'warn');
+      const ext = { mp4: 'm4a', 'x-m4a': 'm4a', webm: 'webm', ogg: 'ogg', wav: 'wav' }[type.split(';')[0].split('/')[1]];
+      if (!ext) return showToast('Format rekaman tidak didukung.', 'warn');
+      let url;
+      try {
+        url = URL.createObjectURL(new Blob(chunks, { type }));
+        const a = document.createElement('a');
+        a.href = url;
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        a.download = 'PAN-Gamelan-Jam-' + stamp + '.' + ext;
+        a.click();
+        showToast('Unduhan rekaman dimulai.', 'gold');
+      } catch {
+        showToast('Gagal menyimpan rekaman.', 'warn');
+      } finally {
+        if (url) setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
+    };
+    recorder.start(250);
+    el.recordBtn.disabled = false;
     recordStartTime = Date.now();
     el.recordBtn.classList.add('is-recording');
     el.recordBtn.setAttribute('aria-label', 'Stop & Simpan Rekaman');
@@ -628,30 +656,28 @@ function toggleRecording() {
       const s = String(sec % 60).padStart(2, '0');
       el.recordTime.textContent = `${m}:${s}`;
     }, 500);
-  } else {
-    isRecording = false;
-    clearInterval(recordTimer);
-    el.recordBtn.classList.remove('is-recording');
-    el.recordBtn.setAttribute('aria-label', 'Rekam Sesi Audio');
-    el.recordBtn.querySelector('.rec-label').textContent = 'Rekam Sesi';
-    el.recordTime.textContent = '00:00';
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      mediaRecorder.stop();
-    }
+  } catch {
+    resetRecorder();
+    showToast('Perekaman gagal. Periksa dukungan audio browser.', 'warn');
   }
 }
 
 async function init() {
   try {
     const res = await fetch('audio/studio/manifest.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     manifest = await res.json();
+    if (!Array.isArray(manifest?.instruments)) throw Error("Katalog tidak valid");
+    mp.instruments = manifest.instruments;
   } catch (err) {
+    el.loadBadge.textContent = 'Katalog gagal dimuat';
     el.instDesc.textContent = 'Gagal memuat katalog instrumen (manifest.json). Jalankan lewat local/web server.';
     return;
   }
 
   // Populate grouped instrument selector
-  const categories = Object.groupBy(manifest.instruments, (inst) => inst.category);
+  const categories = Object.create(null);
+  manifest.instruments.forEach((inst) => (categories[inst.category] ||= []).push(inst));
 
   const groups = [];
   for (const [cat, items] of Object.entries(categories)) {
@@ -669,6 +695,10 @@ async function init() {
 
   // Bind UI events
   el.instSelect.addEventListener('change', (e) => selectInstrument(e.target.value));
+  el.retryAudioBtn.addEventListener('click', () => selectInstrument(currentInst.id));
+  el.retryAudioBtn.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') e.stopPropagation();
+  });
   el.scaleBtns.forEach((btn) =>
     btn.addEventListener('click', () => setScale(btn.dataset.scale))
   );

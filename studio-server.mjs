@@ -4,16 +4,17 @@
  * so devices on the same mobile hotspot or Cloudflare tunnel can jam together
  * without WebRTC ICE/CGNAT hairpinning failures.
  *
- * Usage: node studio-server.mjs [port]
+ * Usage: node studio-server.mjs [port] [--lan]
  */
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT_DIR = path.dirname(__filename);
-const PORT = Number(process.env.PORT || process.argv[2] || 8080);
+const PORT = Number(process.env.PORT || process.argv.slice(2).find(arg => arg !== '--lan') || 8080);
 const MAX_BODY_BYTES = 128 * 1024;
 const HEARTBEAT_MS = 15000;
 
@@ -21,22 +22,38 @@ const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.pga': 'application/octet-stream',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-  '.wav': 'audio/wav',
-  '.mp3': 'audio/mpeg',
-  '.woff2': 'font/woff2'
+  '.png': 'image/png'
 };
 
-/** @type {Map<string, { code: string, hostId: string, hostRes: http.ServerResponse, hostHeartbeat: NodeJS.Timeout, guests: Map<string, { res: http.ServerResponse, heartbeat: NodeJS.Timeout }> }>} */
-const rooms = new Map();
+export function publicFiles() {
+  const manifestPath = 'audio/studio/manifest.json';
+  const files = new Set([
+    'studio.html', 'logo-pan-gamelan.png', manifestPath,
+    'studio/studio.css', 'studio/studio-app.js', 'studio/instruments-svg.js',
+    'studio/audio-engine.js', 'studio/multiplayer.js'
+  ]);
+  try {
+    const catalog = path.join(ROOT_DIR, manifestPath);
+    if (fs.realpathSync.native(catalog) === catalog) {
+      const { instruments } = JSON.parse(fs.readFileSync(catalog, 'utf8'));
+      for (const instrument of instruments) {
+        for (const notes of Object.values(instrument.scales)) {
+          for (const { url } of notes) {
+            if (/^audio\/studio\/[\w-]+\/[\w-]+\/[\w-]+\.pga$/.test(url)) files.add(url);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.warn('Cannot load Studio sample catalog:', error.message);
+  }
+  return files;
+}
+
+const MAX_ROOMS = 8;
+const MAX_GUESTS = 12;
 
 function normalizeCode(raw) {
   return String(raw || '')
@@ -54,10 +71,12 @@ function sendJson(res, statusCode, data) {
   res.end(body);
 }
 
-function sendSse(res, event, data) {
+function sendSse(res, event, data, id) {
   if (!res || res.writableEnded) return false;
   try {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    const idLine = id ? `id: ${id}\n` : '';
+    if (res.writableLength > MAX_BODY_BYTES) return res.destroy();
+    res.write(`${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     return true;
   } catch (_) {
     return false;
@@ -68,13 +87,14 @@ function startHeartbeat(res) {
   return setInterval(() => {
     if (!res.writableEnded) {
       try {
+        if (res.writableLength > MAX_BODY_BYTES) return res.destroy();
         res.write(': ping\n\n');
       } catch (_) {}
     }
   }, HEARTBEAT_MS);
 }
 
-function resolveRoomForGuest(requestedCode) {
+function resolveRoomForGuest(rooms, requestedCode) {
   const clean = normalizeCode(requestedCode);
   if (!clean) return null;
   if (rooms.has(clean)) return rooms.get(clean);
@@ -85,20 +105,22 @@ function resolveRoomForGuest(requestedCode) {
   return null;
 }
 
-function handleRoomEvents(req, res, url) {
+function handleRoomEvents(req, res, url, rooms) {
   const roomParam = normalizeCode(url.searchParams.get('room'));
   const peerId = String(url.searchParams.get('peerId') || '').trim();
   const role = url.searchParams.get('role') === 'host' ? 'host' : 'guest';
+  // EventSource sends the private ID of its ready event again on reconnect.
+  const reconnectToken = req.headers['last-event-id'];
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache, no-transform',
+    'Cache-Control': 'no-store, no-transform',
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no'
   });
   req.socket?.setNoDelay?.(true);
 
-  if (!roomParam || !peerId) {
+  if (!roomParam || roomParam.length > 32 || !peerId || peerId.length > 128) {
     sendSse(res, 'room-error', {
       type: 'invalid-request',
       message: 'Parameter room dan peerId wajib diisi.'
@@ -109,7 +131,7 @@ function handleRoomEvents(req, res, url) {
 
   if (role === 'host') {
     const existing = rooms.get(roomParam);
-    if (existing && existing.hostId !== peerId && !existing.hostRes.writableEnded) {
+    if (existing && (existing.hostId !== peerId || existing.hostToken !== reconnectToken)) {
       sendSse(res, 'room-error', {
         type: 'unavailable-id',
         message: `Kode ${roomParam} sudah dipakai. Coba kode lain.`
@@ -118,21 +140,27 @@ function handleRoomEvents(req, res, url) {
       return;
     }
 
-    const guests = existing ? existing.guests : new Map();
-    if (existing?.hostHeartbeat) clearInterval(existing.hostHeartbeat);
-
+    if (!existing && rooms.size >= MAX_ROOMS) {
+      sendSse(res, 'room-error', { type: 'full', message: 'Kapasitas server penuh.' });
+      return res.end();
+    }
+    const roomObj = existing || { code: roomParam, hostId: peerId, hostToken: randomUUID(), guests: new Map() };
+    const previousRes = roomObj.hostRes;
+    clearInterval(roomObj.hostHeartbeat);
     const hostHeartbeat = startHeartbeat(res);
-    const roomObj = { code: roomParam, hostId: peerId, hostRes: res, hostHeartbeat, guests };
+    roomObj.hostRes = res;
+    roomObj.hostHeartbeat = hostHeartbeat;
     rooms.set(roomParam, roomObj);
+    previousRes?.end();
 
-    sendSse(res, 'ready', { room: roomParam, peerId, role: 'host' });
+    sendSse(res, 'ready', { room: roomParam, peerId, role: 'host' }, roomObj.hostToken);
 
     // Re-announce any active guests if Host SSE reconnected quickly
-    for (const guestId of guests.keys()) {
+    for (const guestId of roomObj.guests.keys()) {
       sendSse(res, 'peer-open', { peerId: guestId });
     }
 
-    req.on('close', () => {
+    res.once('close', () => {
       clearInterval(hostHeartbeat);
       const current = rooms.get(roomParam);
       if (!current || current.hostRes !== res) return;
@@ -152,7 +180,7 @@ function handleRoomEvents(req, res, url) {
   }
 
   // Guest flow
-  const roomObj = resolveRoomForGuest(roomParam);
+  const roomObj = resolveRoomForGuest(rooms, roomParam);
   if (!roomObj || roomObj.hostRes.writableEnded) {
     sendSse(res, 'room-error', {
       type: 'peer-unavailable',
@@ -163,20 +191,31 @@ function handleRoomEvents(req, res, url) {
   }
 
   const prevGuest = roomObj.guests.get(peerId);
-  if (prevGuest?.heartbeat) clearInterval(prevGuest.heartbeat);
+  if (peerId === roomObj.hostId || (prevGuest && prevGuest.token !== reconnectToken)) {
+    sendSse(res, 'room-error', { type: 'unavailable-id', message: 'ID pemain sudah dipakai.' });
+    res.end();
+    return;
+  }
 
+  if (!prevGuest && roomObj.guests.size >= MAX_GUESTS) {
+    sendSse(res, 'room-error', { type: 'full', message: 'Room penuh.' });
+    return res.end();
+  }
+  clearInterval(prevGuest?.heartbeat);
+  const token = prevGuest?.token || randomUUID();
   const heartbeat = startHeartbeat(res);
-  roomObj.guests.set(peerId, { res, heartbeat });
+  roomObj.guests.set(peerId, { token, res, heartbeat });
+  prevGuest?.res.end();
 
   sendSse(res, 'ready', {
     room: roomObj.code,
     hostId: roomObj.hostId,
     peerId,
     role: 'guest'
-  });
+  }, token);
   sendSse(roomObj.hostRes, 'peer-open', { peerId });
 
-  req.on('close', () => {
+  res.once('close', () => {
     clearInterval(heartbeat);
     const entry = roomObj.guests.get(peerId);
     if (!entry || entry.res !== res) return;
@@ -209,7 +248,7 @@ function readJsonBody(req) {
   });
 }
 
-async function handleRoomSend(req, res) {
+async function handleRoomSend(req, res, rooms) {
   let body;
   try {
     body = await readJsonBody(req);
@@ -229,26 +268,27 @@ async function handleRoomSend(req, res) {
     return;
   }
 
-  const senderIsValid = from === roomObj.hostId || roomObj.guests.has(from);
-  if (!senderIsValid) {
-    sendJson(res, 403, { ok: false, error: 'Sender not in room' });
+  const senderIsHost = from === roomObj.hostId;
+  const token = senderIsHost ? roomObj.hostToken : roomObj.guests.get(from)?.token;
+  if (!token || req.headers.authorization !== `Bearer ${token}`) {
+    sendJson(res, 403, { ok: false, error: 'Invalid sender session' });
     return;
   }
 
-  if (to === roomObj.hostId) {
+  if (senderIsHost) {
+    sendSse(roomObj.guests.get(to)?.res, 'msg', { from, payload });
+  } else if (to === roomObj.hostId) {
     sendSse(roomObj.hostRes, 'msg', { from, payload });
   } else {
-    const guest = roomObj.guests.get(to);
-    if (guest) {
-      sendSse(guest.res, 'msg', { from, payload });
-    }
+    sendJson(res, 403, { ok: false, error: 'Guests can only send to the host' });
+    return;
   }
 
   res.writeHead(204);
   res.end();
 }
 
-function serveStaticFile(req, res, url) {
+async function serveStaticFile(req, res, url, files) {
   let urlPath;
   try {
     urlPath = decodeURIComponent(url.pathname);
@@ -258,75 +298,88 @@ function serveStaticFile(req, res, url) {
     return;
   }
 
-  const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
-  const resolved = path.resolve(ROOT_DIR, rel);
-
-  if (resolved !== ROOT_DIR && !resolved.startsWith(ROOT_DIR + path.sep)) {
-    res.writeHead(403);
-    res.end('Forbidden');
+  if (urlPath === '/index.html') {
+    res.writeHead(302, { Location: 'https://pangamelanid-bit.github.io/' });
+    res.end();
+    return;
+  }
+  const rel = urlPath === '/' ? 'studio.html' : urlPath.slice(1);
+  if (!files.has(rel)) {
+    res.writeHead(404);
+    res.end('Not found');
     return;
   }
 
-  fs.stat(resolved, (err, stat) => {
-    if (err || !stat) {
-      res.writeHead(404);
-      res.end('Not found');
-      return;
+  const filePath = path.join(ROOT_DIR, rel);
+  let stat;
+  try {
+    if (await fs.promises.realpath(filePath) === filePath) {
+      stat = await fs.promises.stat(filePath);
     }
+  } catch {
+    // Missing or unreadable assets have the same response as unlisted paths.
+  }
+  if (!stat?.isFile()) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
 
-    const filePath = stat.isDirectory() ? path.join(resolved, 'index.html') : resolved;
-    fs.stat(filePath, (err2, stat2) => {
-      if (err2 || !stat2 || stat2.isDirectory()) {
-        res.writeHead(404);
-        res.end('Not found');
-        return;
-      }
-
-      const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, {
-        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-        'Content-Length': stat2.size,
-        'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
-      });
-
-      if (req.method === 'HEAD') {
-        res.end();
-        return;
-      }
-      fs.createReadStream(filePath).pipe(res);
-    });
+  const ext = path.extname(filePath);
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext],
+    'Content-Length': stat.size,
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
   });
+  if (req.method === 'HEAD') {
+    res.end();
+    return;
+  }
+  const stream = fs.createReadStream(filePath);
+  stream.on('error', () => res.destroy());
+  res.on('close', () => stream.destroy());
+  stream.pipe(res);
 }
 
 export function createStudioServer() {
-  return http.createServer((req, res) => {
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const files = publicFiles();
+  const rooms = new Map();
+  const server = http.createServer((req, res) => {
+    let url;
+    try {
+      url = new URL(req.url || '/', 'http://localhost');
+    } catch {
+      return sendJson(res, 400, { ok: false });
+    }
 
     if (req.method === 'GET' && url.pathname === '/api/studio-health') {
       sendJson(res, 200, { ok: true, relay: 'sse' });
       return;
     }
     if (req.method === 'GET' && url.pathname === '/api/studio-room/events') {
-      handleRoomEvents(req, res, url);
+      handleRoomEvents(req, res, url, rooms);
       return;
     }
     if (req.method === 'POST' && url.pathname === '/api/studio-room/send') {
-      handleRoomSend(req, res);
+      handleRoomSend(req, res, rooms);
       return;
     }
     if (req.method === 'GET' || req.method === 'HEAD') {
-      serveStaticFile(req, res, url);
+      serveStaticFile(req, res, url, files);
       return;
     }
 
     res.writeHead(405);
     res.end('Method Not Allowed');
   });
+  server.maxConnections = 160;
+  return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   const server = createStudioServer();
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`PAN Gamelan Studio server listening on http://0.0.0.0:${PORT}`);
+  const host = process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1';
+  server.listen(PORT, host, () => {
+    console.log(`PAN Gamelan Studio server listening on http://${host}:${PORT}`);
   });
 }
