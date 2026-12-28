@@ -482,16 +482,18 @@ export class InstrumentStage {
       `;
     }
 
+    btn.innerHTML = svgMarkup + '<span class="pad-glow" aria-hidden="true"></span>';
+    const addSpan = (parent, className, text = '') => {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = text;
+      return parent.appendChild(span);
+    };
+    const group = addSpan(btn, 'pad-label-group');
+    addSpan(group, 'pad-label', note.label);
     const solmisasi = this.getSolmisasi(note.id);
-    btn.innerHTML = `
-      ${svgMarkup}
-      <span class="pad-glow" aria-hidden="true"></span>
-      <span class="pad-label-group">
-        <span class="pad-label">${note.label}</span>
-        ${solmisasi ? `<span class="pad-solmisasi">${solmisasi}</span>` : ''}
-      </span>
-      ${note.key ? `<span class="pad-key" aria-hidden="true">${note.key}</span>` : ''}
-    `;
+    if (solmisasi) addSpan(group, 'pad-solmisasi', solmisasi);
+    if (note.key) addSpan(btn, 'pad-key', note.key).setAttribute('aria-hidden', 'true');
 
     // Instant multi-touch & mouse response + glissando drag start
     btn.addEventListener('pointerdown', (e) => {
