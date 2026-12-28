@@ -49,6 +49,8 @@ export class MultiplayerManager {
     this.hostPeerId = null;
     this.isHost = false;
     this._manuallyLeaving = false;
+    this._session = 0;
+    this._cancelPending = null;
     this._reconnectAttempts = 0;
     this.clockOffsetMs = 0;
     this._bestRttMs = Infinity;
@@ -179,13 +181,16 @@ export class MultiplayerManager {
   async _postRelay(room, from, to, payload, token) {
     const es = this.eventSource;
     if (!es || this._manuallyLeaving) return;
+    const recipient = this.connections.get(to);
     try {
       const res = await fetch('/api/studio-room/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ room, from, to, payload })
       });
-      if (!res.ok) this._relayLost(es);
+      if (res.status === 410 && this.isHost) {
+        if (this.eventSource === es && recipient && this.connections.get(to) === recipient) recipient.close();
+      } else if (!res.ok) this._relayLost(es);
     } catch {
       this._relayLost(es);
     }
@@ -236,17 +241,19 @@ export class MultiplayerManager {
       };
       this.peer = peerShim;
 
-      const timer = setTimeout(() => {
+      const failHost = (message) => {
         if (settled || this.eventSource !== es) return;
         settled = true;
-        es.close();
-        this.onStatusChange('error', 'Timeout membuat room di server lokal.');
-        resolve(null);
-      }, CONNECT_TIMEOUT_MS);
+        this.leaveRoom();
+        this.onStatusChange('error', message);
+      };
+      const timer = setTimeout(() => failHost('Timeout membuat room di server lokal.'), CONNECT_TIMEOUT_MS);
+      this._cancelPending = () => { clearTimeout(timer); resolve(null); };
 
       es.addEventListener('ready', (e) => {
         if (this.eventSource !== es) return;
         clearTimeout(timer);
+        this._cancelPending = null;
         const info = JSON.parse(e.data || '{}');
         token = e.lastEventId;
         this.roomCode = info.room || code;
@@ -288,12 +295,8 @@ export class MultiplayerManager {
       es.addEventListener('room-error', (e) => {
         if (this.eventSource !== es) return;
         if (settled) return this._relayLost(es);
-        clearTimeout(timer);
-        settled = true;
-        es.close();
         const err = JSON.parse(e.data || '{}');
-        this.onStatusChange('error', err.message || `Gagal membuat room ${code}.`);
-        resolve(null);
+        failHost(err.message || `Gagal membuat room ${code}.`);
       });
 
       es.onerror = () => {
@@ -303,10 +306,7 @@ export class MultiplayerManager {
           return this.onStatusChange('connecting', 'Menghubungkan kembali ke room lokal...');
         }
         if (es.readyState === EventSource.CLOSED) {
-          clearTimeout(timer);
-          settled = true;
-          this.onStatusChange('error', 'Server room lokal tidak terjangkau.');
-          resolve(null);
+          failHost('Server room lokal tidak terjangkau.');
         }
       };
     });
@@ -332,19 +332,17 @@ export class MultiplayerManager {
       this.peer = peerShim;
 
       const failJoin = (message) => {
-        clearTimeout(timer);
         if (settled || this.peer !== peerShim) return;
         settled = true;
-        if (activeEs) {
-          try { activeEs.close(); } catch (_) {}
-        }
+        this.leaveRoom();
+        this._manuallyLeaving = false;
         this.onStatusChange('error', message);
-        resolve(false);
       };
 
       const timer = setTimeout(() => {
         failJoin(`Timeout masuk ke ${this.roomCode}. Pastikan Host masih aktif.`);
       }, CONNECT_TIMEOUT_MS);
+      this._cancelPending = () => { clearTimeout(timer); resolve(false); };
 
       const connectCode = (targetCode) => {
         if (activeEs) {
@@ -360,6 +358,7 @@ export class MultiplayerManager {
         es.addEventListener('ready', (e) => {
           if (this.eventSource !== es || this.peer !== peerShim) return;
           clearTimeout(timer);
+          this._cancelPending = null;
           const info = JSON.parse(e.data || '{}');
           const resolvedRoom = info.room || targetCode;
           const hostId = info.hostId;
@@ -394,7 +393,6 @@ export class MultiplayerManager {
           if (this.eventSource !== es) return;
           if (settled) return this._relayLost(es);
           const err = JSON.parse(e.data || '{}');
-          es.close();
           if (err.type === 'peer-unavailable' && fallbackCode && !triedFallback) {
             triedFallback = true;
             connectCode(fallbackCode);
@@ -425,7 +423,9 @@ export class MultiplayerManager {
     const attempt = typeof opts._attempt === 'number' ? opts._attempt : 0;
 
     this.leaveRoom();
+    const session = this._session;
     const useRelay = await this._probeRelay();
+    if (session !== this._session) return null;
     if (!useRelay && typeof window.Peer === 'undefined') {
       this.onStatusChange('error', 'PeerJS belum termuat. Periksa koneksi internet.');
       return null;
@@ -451,12 +451,13 @@ export class MultiplayerManager {
       let settled = false;
       const peer = new window.Peer(ROOM_PREFIX + code, PEER_CONFIG);
       this.peer = peer;
+      this._cancelPending = () => { clearTimeout(timer); resolve(null); };
 
       const timer = setTimeout(() => {
         if (settled || this.peer !== peer) return;
         settled = true;
+        this.leaveRoom();
         this.onStatusChange('error', 'Timeout membuat room. Periksa koneksi internet ke server PeerJS.');
-        resolve(null);
       }, CONNECT_TIMEOUT_MS);
 
       this._attachReconnect(peer);
@@ -464,6 +465,7 @@ export class MultiplayerManager {
       peer.on('open', (id) => {
         if (this.peer !== peer) return;
         clearTimeout(timer);
+        this._cancelPending = null;
         this._reconnectAttempts = 0;
         this.localProfile.id = id;
         this.roster.clear();
@@ -477,7 +479,7 @@ export class MultiplayerManager {
       });
 
       peer.on('connection', (conn) => {
-        if (this.peer !== peer) return;
+        if (this.peer !== peer) return conn.close();
         this.setupConnection(conn);
       });
 
@@ -487,8 +489,11 @@ export class MultiplayerManager {
         if (retryOnUnavailableId && err?.type === 'unavailable-id' && attempt < maxUnavailableRetries) {
           if (!settled) {
             settled = true;
+            this._cancelPending = null;
+            this.leaveRoom();
+            const retrySession = this._session;
             setTimeout(() => {
-              if (this._manuallyLeaving) {
+              if (this._session !== retrySession) {
                 resolve(null);
                 return;
               }
@@ -501,18 +506,20 @@ export class MultiplayerManager {
           return;
         }
         console.warn('[Multiplayer] Peer error:', err);
-        this.onStatusChange('error', this._formatPeerError(err, code, 'create'));
         if (!settled) {
           settled = true;
-          resolve(null);
+          this.leaveRoom();
         }
+        this.onStatusChange('error', this._formatPeerError(err, code, 'create'));
       });
     });
   }
 
   async joinRoom(codeInput, playerName) {
     this.leaveRoom();
+    const session = this._session;
     const useRelay = await this._probeRelay();
+    if (session !== this._session) return false;
     if (!useRelay && typeof window.Peer === 'undefined') {
       this.onStatusChange('error', 'PeerJS belum termuat. Periksa koneksi internet.');
       return false;
@@ -545,13 +552,14 @@ export class MultiplayerManager {
       let triedFallback = false;
       const peer = new window.Peer(PEER_CONFIG);
       this.peer = peer;
+      this._cancelPending = () => { clearTimeout(timer); resolve(false); };
 
       const failJoin = (message) => {
-        clearTimeout(timer);
         if (settled || this.peer !== peer) return;
         settled = true;
+        this.leaveRoom();
+        this._manuallyLeaving = false;
         this.onStatusChange('error', message);
-        resolve(false);
       };
 
       const timer = setTimeout(() => {
@@ -570,6 +578,7 @@ export class MultiplayerManager {
           () => {
             if (this.peer !== peer) return;
             clearTimeout(timer);
+            this._cancelPending = null;
             this._reconnectAttempts = 0;
             this.onStatusChange('connected', `Terhubung ke ${targetCode}`);
             if (!settled) {
@@ -587,14 +596,14 @@ export class MultiplayerManager {
       this._attachReconnect(peer);
 
       peer.on('open', (id) => {
-        if (this.peer !== peer) return;
+        if (this.peer !== peer || settled) return;
         this.localProfile.id = id;
         connectToCode(primaryCode);
       });
 
       peer.on('error', (err) => {
         if (this.peer !== peer) return;
-        if (err?.type === 'peer-unavailable' && fallbackCode && !triedFallback) {
+        if (!settled && err?.type === 'peer-unavailable' && fallbackCode && !triedFallback) {
           triedFallback = true;
           connectToCode(fallbackCode);
           return;
@@ -638,7 +647,9 @@ export class MultiplayerManager {
   }
 
   setupConnection(conn, onOpenCb, onIceFailCb) {
+    const peer = this.peer;
     conn.on('open', () => {
+      if (this.peer !== peer || (!this.isHost && conn.peer !== this.hostPeerId)) return conn.close();
       this.connections.set(conn.peer, conn);
       conn.send({ type: 'hello', profile: this.localProfile });
       if (this.isHost) {
@@ -653,7 +664,7 @@ export class MultiplayerManager {
     });
 
     conn.on('iceStateChanged', (state) => {
-      if (state === 'failed' && onIceFailCb) {
+      if (state === 'failed' && onIceFailCb && this.peer === peer && this.hostPeerId === conn.peer) {
         onIceFailCb(
           'Jalur P2P gagal menembus hotspot/NAT (ICE failed). Coba pisahkan jaringan internet laptop & ponsel.'
         );
@@ -679,6 +690,7 @@ export class MultiplayerManager {
         }
       }
       if (!this.isHost && this.connections.size === 0 && !this._manuallyLeaving) {
+        this._clearClockSync();
         this.onStatusChange('error', 'Koneksi ke Host terputus atau room ditutup.');
       }
     });
@@ -906,6 +918,9 @@ export class MultiplayerManager {
   }
 
   leaveRoom() {
+    this._session += 1;
+    this._cancelPending?.();
+    this._cancelPending = null;
     this._manuallyLeaving = true;
     this._clearClockSync();
     for (const conn of this.connections.values()) {
@@ -921,10 +936,11 @@ export class MultiplayerManager {
       this.eventSource = null;
     }
     if (this.peer) {
-      try {
-        this.peer.destroy();
-      } catch (_) {}
+      const peer = this.peer;
       this.peer = null;
+      try {
+        peer.destroy();
+      } catch (_) {}
     }
     this.roomCode = null;
     this.hostPeerId = null;

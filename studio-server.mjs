@@ -72,10 +72,13 @@ function sendJson(res, statusCode, data) {
 }
 
 function sendSse(res, event, data, id) {
-  if (!res || res.writableEnded) return false;
+  if (!res || res.destroyed || res.writableEnded) return false;
   try {
     const idLine = id ? `id: ${id}\n` : '';
-    if (res.writableLength > MAX_BODY_BYTES) return res.destroy();
+    if (res.writableLength > MAX_BODY_BYTES) {
+      res.destroy();
+      return false;
+    }
     res.write(`${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     return true;
   } catch (_) {
@@ -275,15 +278,15 @@ async function handleRoomSend(req, res, rooms) {
     return;
   }
 
-  if (senderIsHost) {
-    sendSse(roomObj.guests.get(to)?.res, 'msg', { from, payload });
-  } else if (to === roomObj.hostId) {
-    sendSse(roomObj.hostRes, 'msg', { from, payload });
-  } else {
+  if (!senderIsHost && to !== roomObj.hostId) {
     sendJson(res, 403, { ok: false, error: 'Guests can only send to the host' });
     return;
   }
-
+  const target = senderIsHost ? roomObj.guests.get(to)?.res : roomObj.hostRes;
+  if (!sendSse(target, 'msg', { from, payload })) {
+    sendJson(res, 410, { ok: false, error: 'Recipient disconnected' });
+    return;
+  }
   res.writeHead(204);
   res.end();
 }

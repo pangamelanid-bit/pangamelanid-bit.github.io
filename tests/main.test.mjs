@@ -16,7 +16,7 @@ test('Paket publik hanya berisi halaman dan dependensi web', () => {
   assert.doesNotMatch(html,/\.bat\b|ZIP 147 MB/i);
 });
 
-function mainFixture() {
+function mainFixture(now = '2026-12-28T00:00:00Z') {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const script = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
   const element = () => ({
@@ -33,10 +33,17 @@ function mainFixture() {
   const english = element();
   english.dataset.lang = 'en';
   const beta = Array.from(html.matchAll(/data-i18n="(p_saron_\w+)">([^<]+)/g),
-    ([, i18n, fallback]) => ({ dataset: { i18n }, fallback }));
+    ([, i18n, fallback]) => ({ ...element(), dataset: { i18n }, fallback }));
+  const registration = beta.find(item => item.dataset.i18n === 'p_saron_cta');
+  registration.href = html.match(/href="([^"]+)"[^>]*data-i18n="p_saron_cta"/)[1];
+  registration.removeAttribute = name => { delete registration[name]; };
+  registration.setAttribute = (name, value) => { registration[name] = value; };
   const document = {
+    ...element(),
     getElementById, documentElement: {}, body: element(),
-    querySelector() { return null; },
+    querySelector(selector) {
+      return selector === 'a[data-i18n="' + registration.dataset.i18n + '"]' ? registration : null;
+    },
     querySelectorAll(selector) {
       if (selector === '[data-i18n]') return beta;
       return selector === '.lang-btn' ? [english] : [];
@@ -46,10 +53,51 @@ function mainFixture() {
     getItem() { throw new Error('storage denied'); },
     setItem() { throw new Error('storage denied'); }
   };
-  const context = { document, localStorage, Audio: function () { return element(); }, console };
+  const timers = new Map();
+  const context = {
+    document, window: element(), localStorage, Audio: function () { return element(); }, console,
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); }
+  };
+  context.Date = class extends Date { static now() { return Date.parse(now); } };
   runInNewContext(script, context);
-  return { context, document, english, beta, getElementById };
+  return { context, document, english, beta, getElementById, registration, timers };
 }
+
+test('Pendaftaran tutup tepat 11 Januari 2027 pukul 23.59 WIB di kedua bahasa', () => {
+  const open = mainFixture('2027-01-11T16:58:59Z');
+  assert.match(open.registration.href, /\/viewform$/);
+  open.english.listeners.click();
+  assert.equal(open.registration.textContent, 'Apply for Closed Beta');
+  const closed = mainFixture('2027-01-11T16:59:00Z');
+  assert.equal(closed.registration.href, undefined);
+  assert.equal(closed.registration['aria-disabled'], 'true');
+  assert.equal(closed.registration.textContent, 'Pendaftaran ditutup');
+  closed.english.listeners.click();
+  assert.equal(closed.registration.textContent, 'Applications closed');
+  assert.equal(closed.beta.find(item => item.dataset.i18n === 'p_saron_report').textContent, 'Submit Test Report');
+});
+
+test('Tab lama menutup pendaftaran saat timer, kembali ke tab, pemulihan halaman atau klik', () => {
+  for (const trigger of ['timer', 'visibilitychange', 'pageshow', 'click', 'auxclick']) {
+    const f = mainFixture('2027-01-11T16:58:59Z');
+    f.english.listeners.click();
+    const timer = f.context.updateRegistration;
+    assert.equal(f.timers.get(timer), 1000);
+    f.context.Date.now = () => Date.parse('2027-01-11T16:59:00Z');
+    if (trigger === 'timer') timer();
+    else if (trigger === 'visibilitychange') f.document.listeners.visibilitychange();
+    else if (trigger === 'pageshow') f.context.window.listeners.pageshow();
+    else {
+      let blocked = false;
+      f.registration.listeners[trigger]({ type: trigger, preventDefault() { blocked = true; } });
+      assert.ok(blocked);
+    }
+    assert.equal(f.registration.href, undefined);
+    assert.equal(f.registration.textContent, 'Applications closed');
+    assert.equal(f.timers.has(timer), false);
+  }
+});
 
 test('Pemutar mengikuti audio aktif saat pilihan dan bahasa berubah, termasuk saat putar ulang gagal', async () => {
   const { context, english, getElementById } = mainFixture();

@@ -9,9 +9,11 @@ const now = Date.now();
 
 function pilot(age, { simulate = false, fail = false, quota = 10, beforeSend } = {}) {
   const header = Array(10).fill('');
+  header[0] = 'Cap waktu';
   header[1] = 'Alamat Email';
   header.push('Seleksi', 'Akses WIB', 'Undangan WIB', 'Tenggat WIB', 'Status laporan', 'Pengingat H+3', 'Pengingat H+6', 'Catatan');
   const row = Array(18).fill('');
+  row[0] = new Date(now - 15 * day);
   row[1] = 'pilot@example.invalid';
   row[10] = 'Dipilih';
   row[17] = 'RILIS';
@@ -20,6 +22,7 @@ function pilot(age, { simulate = false, fail = false, quota = 10, beforeSend } =
   const Testers = [header, row];
   const Reports = [['Cap waktu', 'Alamat Email', 'Versi plugin yang diuji']];
   const sent = [];
+  const properties = { PESERTA_RC04_R1: 'pilot@example.invalid,second@example.invalid' };
   const book = {
     getSpreadsheetTimeZone: () => 'Asia/Jakarta',
     getSheetByName(name) {
@@ -38,6 +41,7 @@ function pilot(age, { simulate = false, fail = false, quota = 10, beforeSend } =
   };
   const ctx = {
     Date, console: { log() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperties: () => ({ ...properties }) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     SpreadsheetApp: { getActiveSpreadsheet: () => book, flush() {} },
     Utilities: { formatDate: d => d.toISOString() },
@@ -50,8 +54,54 @@ function pilot(age, { simulate = false, fail = false, quota = 10, beforeSend } =
     }
   };
   runInNewContext(simulate ? source : source.replace('const SIMULASI = true', 'const SIMULASI = false'), ctx);
-  return { row, Testers, Reports, sent, run: ctx.pengingatSaron };
+  return { row, Testers, Reports, sent, properties, run: ctx.pengingatSaron };
 }
+
+test('Pengingat hanya untuk daftar resmi dengan urutan waktu pendaftaran yang sah', () => {
+  for (const roster of ['', 'other@example.invalid', undefined]) {
+    const p = pilot(3);
+    p.properties.PESERTA_RC04_R1 = roster;
+    p.run();
+    assert.equal(p.sent.length, 0);
+  }
+  for (const date of ['', new Date(now - 2 * day), new Date(now - 3.5 * day)]) {
+    const p = pilot(3);
+    p.row[0] = date;
+    p.run();
+    assert.equal(p.sent.length, 0);
+  }
+  const p = pilot(3);
+  p.properties.PESERTA_RC04_R1 = 'pilot@example.invalid, PILOT@example.invalid';
+  assert.throws(p.run, /Maksimal/);
+  assert.equal(p.sent.length, 0);
+});
+
+test('Laporan simulasi di Q tidak menghentikan pengingat rilis', () => {
+  const p = pilot(3);
+  const report = [new Date(now), p.row[1], '0.1.0'];
+  report[14] = 'Valid';
+  report[16] = ' simulasi ';
+  p.Reports.push(report);
+  p.run();
+  assert.equal(p.sent.length, 1);
+});
+
+test('Menjelang H+6, baca ulang daftar, pendaftaran, seleksi, laporan dan kedua pengingat', () => {
+  for (const change of [
+    p => { p.properties.PESERTA_RC04_R1 = ''; },
+    p => { p.row[0] = new Date(now); },
+    p => { p.row[10] = 'Mundur'; },
+    p => { p.row[17] = 'SIMULASI'; },
+    p => { p.row[15] = 'PERIKSA'; },
+    p => { p.row[16] = new Date(now); },
+    p => { p.Reports.push([new Date(now), p.row[1], '0.1.0']); }
+  ]) {
+    const p = pilot(6, { beforeSend: () => change(p) });
+    p.run();
+    assert.equal(p.sent.length, 0);
+    assert.notEqual(p.row[16], 'PERIKSA • proses belum selesai');
+  }
+});
 
 test('Hanya baris RILIS dan laporan sejak undangan yang berlaku', () => {
   for(const label of ['', ' UJI-5C ', 'uji-5d', 'lain']) {

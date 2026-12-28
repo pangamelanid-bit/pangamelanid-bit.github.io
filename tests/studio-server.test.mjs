@@ -3,12 +3,13 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { createStudioServer } from '../studio-server.mjs';
 
-test('Batas room dan pemain dilepas saat koneksi ditutup', { timeout: 15000 }, async t => {
+test('Batas room dilepas dan pesan hanya diterima saat penerima tersambung', { timeout: 15000 }, async t => {
   const server = createStudioServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port;
   const readers = [];
+  let hostToken;
   t.after(async () => {
     server.closeAllConnections();
     await Promise.allSettled(readers.map(reader => reader.cancel()));
@@ -25,6 +26,7 @@ test('Batas room dan pemain dilepas saat koneksi ditutup', { timeout: 15000 }, a
       event += new TextDecoder().decode(value);
     }
     assert.ok(event.includes('event: ' + expected), event.split('\n').find(line=>line.startsWith('event:')));
+    if (role === 'host' && room === 'PAN-1234') hostToken = event.match(/^id: (.+)$/m)[1];
     return reader;
   }
   const host = await join('PAN-1234','host','host');
@@ -35,6 +37,14 @@ test('Batas room dan pemain dilepas saat koneksi ditutup', { timeout: 15000 }, a
   let event = '';
   while (!event.includes('peer-close')) event += new TextDecoder().decode((await host.read()).value);
   const replacement = await join('PAN-1234','guest','replacement');
+  const send = to => fetch(base + '/api/studio-room/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + hostToken },
+    body: JSON.stringify({room:'PAN-1234', from:'host', to, payload:{type:'hello'}})
+  });
+  assert.equal((await send('guest')).status, 410);
+  assert.equal((await send('replacement')).status, 204);
+  assert.match(new TextDecoder().decode((await replacement.read()).value), /event: msg/);
   for(let i=1;i<8;i++) await join('R'+i,'host','host');
   await join('extra','host','host','room-error');
   await host.cancel();
